@@ -5,8 +5,16 @@
         <link>https://ideoaves.github.io/blog/</link>
         <description>Ideoavesのブログ</description>
         <language>ja</language>
-        <lastBuildDate>Mon, 16 Nov 2026 00:00:00 +0900</lastBuildDate>
+        <lastBuildDate>Sat, 28 Nov 2026 00:00:00 +0900</lastBuildDate>
         <atom:link href="https://ideoaves.github.io/blog/rss.xml" rel="self" type="application/rss+xml"/>
+        <item>
+            <title>文字の手描き表示</title>
+            <link>https://ideoaves.github.io/blog/2026-11-28.html</link>
+            <guid isPermaLink="true">https://ideoaves.github.io/blog/2026-11-28.html</guid>
+            <pubDate>Sat, 28 Nov 2026 00:00:00 +0900</pubDate>
+            <書いた人>
+            <description>手描きフォントHandwriting で文字を置いた後に、それをシェイプ化して書く様にアニメーションする映像を制作しました。フォントは構造上面を持つのですが、この方法であれば中心軸を開いた線で書くため...</description>
+        </item>
         <item>
             <title>holoGTAホロメンMAP　つくった！</title>
             <link>https://ideoaves.github.io/blog/2026-11-16.html</link>

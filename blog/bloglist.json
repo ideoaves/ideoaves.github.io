@@ -498,5 +498,22 @@
             "github.com/ideoaves/GTA-Mapping/blob/main/Video_credit.md"
         ],
         "private": false
+    },
+    "2026-11-28.html": {
+        "filename": "2026-11-28.html",
+        "md": "文字の手描き表示.md",
+        "title": "文字の手描き表示",
+        "img": "blog_img/prev.png",
+        "summary": "手描きフォントHandwriting で文字を置いた後に、それをシェイプ化して書く様にアニメーションする映像を制作しました。フォントは構造上面を持つのですが、この方法であれば中心軸を開いた線で書くため...",
+        "date": "2026-11-28",
+        "author": "hazuqu",
+        "links": [],
+        "urls": [
+            "youtube.com/watch?v=9sGuV-r4khU",
+            "osaka3t.com/thin/thin.html",
+            "tyfkda.github.io/blog/2020/10/26/simplify-line-segments.html",
+            "x.com/aratanagara/status/2116445626871521337"
+        ],
+        "private": false
     }
 }
