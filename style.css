@@ -10,6 +10,7 @@
     --ハイライト: oklch(45% 0.4 265);
     --ページなし: #6e6e6e;
     --ra: 20px;
+    --段落の余白: 1.8em;
 }
 
 * {
@@ -23,7 +24,7 @@ html {
 }
 
 body {
-    max-width: 1200px;
+    width: 800px;
     margin: 0 auto;
     /* 基本的な文字の扱い */
     line-height: 2;
@@ -33,11 +34,6 @@ body {
     font-size: 16px;
 }
 
-main {
-    width: 800px;
-    margin: 0 auto;
-}
-
 img {
     width: 100%;
 }
@@ -45,7 +41,7 @@ img {
 iframe {
     width: 75%;
     aspect-ratio: 16/9;
-    margin: 0 auto;
+    margin: var(--段落の余白) auto;
     display: block;
 }
 
@@ -94,7 +90,7 @@ body::after {
 
 p,
 ul {
-    margin-bottom: 1.8em;
+    margin-bottom: var(--段落の余白);
 }
 
 
@@ -116,6 +112,29 @@ h1,
 h2 {
     font-family: "Cosmic Standard", "Zen Kaku Gothic New", "Noto Sans SC", sans-serif;
     margin-top: 1.3em;
+    margin-bottom: 0.3em;
+}
+
+h1 {
+    font-size: 1.5em;
+}
+
+.横に狭い分類>h1:first-of-type {
+    font-size: 1.7em;
+    margin-bottom: 0;
+    line-height: 1.4;
+}
+
+h2 {
+    font-size: 1.3em;
+}
+
+h3 {
+    font-size: 1em;
+}
+
+h1+h2 {
+    margin-top: 0;
 }
 
 a[href]:has(img, div) {
@@ -125,8 +144,7 @@ a[href]:has(img, div) {
     border-radius: 0;
 }
 
-a[href],
-.コピー！ {
+a[href] {
     color: var(--ハイライト);
     border: 1px solid var(--ハイライト);
     border-radius: var(--ra);
@@ -163,6 +181,7 @@ a[href].目立たないリンク {
     text-align: center;
     line-height: 1.5rem;
     font-size: 0.7em;
+    margin-bottom: var(--段落の余白);
 }
 
 .小さい文字 {
@@ -258,6 +277,10 @@ ul:not(ul ul)::before {
     border-radius: calc(var(--ra) - 5px);
     border: 1px solid var(--黒);
     mask: linear-gradient(to left, transparent calc(100% - 15px), var(--黒) 15px);
+}
+
+ul ul {
+    margin-bottom: 0;
 }
 
 ul li {
@@ -365,7 +388,7 @@ td {
 /* indexの話 */
 .扉絵 {
     position: relative;
-    width: 80%;
+    width: 60%;
     margin: 0 auto;
 }
 
@@ -387,7 +410,7 @@ td {
 
 .バナー {
     display: inline-block;
-    width: 200px;
+    width: 190px;
     aspect-ratio: 5;
     vertical-align: text-top;
 }
@@ -396,6 +419,13 @@ a.バナー:not(:has(img)) {
     margin: 0;
     padding: 0;
     border-radius: 0;
+}
+
+code {
+    font-family: monospace;
+    display: block;
+    white-space: nowrap;
+    overflow-x: auto;
 }
 
 .SNSへのリンクたち a {
@@ -426,22 +456,22 @@ a.バナー:not(:has(img)) {
 
 }
 
-.作った人たち {
-    text-align: right;
+.記事の情報 {
+    display: flex;
+    justify-content: space-between;
+    line-height: 1.4;
     margin-bottom: 20px;
-    font-style: italic;
-    letter-spacing: 0.2em
 }
 
-.作品の説明 {
-    text-align: left;
-    margin-bottom: 20px;
+.作った人たち,
+.ブログの投稿時間 {
+    letter-spacing: 0.2em;
 }
 
 /* blogの話 */
 .ブログ群 {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     width: 100%;
     gap: 20px;
 }
@@ -453,7 +483,8 @@ a.バナー:not(:has(img)) {
 }
 
 .ブログ h2 {
-    font-size: 1.1em;
+    font-size: 1.3em;
+    line-height: 1.3;
 }
 
 .ブログの最初 {
@@ -466,9 +497,6 @@ a.バナー:not(:has(img)) {
 
 .ブログの投稿時間 {
     text-align: right;
-    font-style: italic;
-    font-size: 0.8em;
-    letter-spacing: 0.2em;
 }
 
 .ブログ:hover {
@@ -479,7 +507,6 @@ a.バナー:not(:has(img)) {
     height: 200px;
     width: 100%;
     object-fit: cover;
-    border-radius: var(--ra);
     display: block;
     margin: 0 0 10px 0;
 }
@@ -514,7 +541,8 @@ a.バナー:not(:has(img)) {
     line-height: 1.3em;
 }
 
-.目次 a:hover {
+.目次 a:hover,
+.目次 a.いま {
     border-color: var(--黒);
 }
 
@@ -529,7 +557,7 @@ a.バナー:not(:has(img)) {
 
 .ブログの画像 {
     display: block;
-    margin: 0 auto;
+    margin: var(--段落の余白) auto;
     width: 75%;
     max-height: 500px;
     object-fit: contain;
@@ -537,8 +565,14 @@ a.バナー:not(:has(img)) {
 
 .ブログの映像 {
     display: block;
-    margin: 0 auto;
+    margin: var(--段落の余白) auto;
     width: 60%;
+}
+
+iframe:has(+ .コメント文字),
+.ブログの画像:has(+ .コメント文字),
+.ブログの映像:has(+ .コメント文字) {
+    margin-bottom: 0;
 }
 
 .twitter-tweet {
@@ -620,6 +654,52 @@ a.バナー:not(:has(img)) {
     margin-left: 10px;
 }
 
+/* 目次を本文の外に出す */
+
+.横に狭い分類:has(>.目次) {
+    display: flex;
+    flex-direction: column;
+}
+
+.横に狭い分類>.目次 {
+    order: 1;
+    align-self: flex-start;
+}
+
+.横に狭い分類>.ブログ本文 {
+    order: 2;
+}
+
+.横に狭い分類>.関連記事 {
+    order: 3;
+}
+
+@media screen and (min-width:1120px) {
+    .横に狭い分類:has(>.目次) {
+        display: block;
+    }
+
+    body {
+        width: 1100px;
+    }
+
+    body:has(.ブログ本文) main {
+        width: 800px;
+    }
+
+    .目次 {
+        float: right;
+        position: sticky;
+        top: 20px;
+        box-sizing: border-box;
+        width: 280px;
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+        scrollbar-width: none;
+        margin: 0 -330px 0 0;
+    }
+}
+
 /* スマホ用 */
 
 @media screen and (max-width:900px) {
@@ -628,10 +708,6 @@ a.バナー:not(:has(img)) {
         padding: 5px;
         margin: 0 auto;
         font-size: 0.8em;
-    }
-
-    main {
-        width: 100%;
     }
 
     .おおきな分類 {
@@ -662,20 +738,24 @@ a.バナー:not(:has(img)) {
         margin-bottom: 20px;
     }
 
-    .目次 {
-        margin: 0;
-        margin-bottom: 20px;
+    .ブログ {
+        height: auto;
     }
 
-    .ブログ.カード {
-        width: 90%;
+    .ブログ群 {
+        gap: 10px;
+    }
+
+    .ブログのサムネイル img {
+        height: 150px;
     }
 
     .ブログの画像 {
         width: 100%;
     }
 
-    .ブログの映像 {
+    .ブログの映像,
+    iframe {
         width: 100%;
     }
 }
@@ -684,11 +764,15 @@ a.バナー:not(:has(img)) {
 
 @media screen and (min-width:2000px) {
     body {
-        max-width: 2000px;
+        width: 1800px;
     }
 
-    main {
+    body:has(.ブログ本文) main {
         width: 1500px;
+    }
+
+    .目次 {
+        margin-right: -530px;
     }
 
     .横に狭い分類 {

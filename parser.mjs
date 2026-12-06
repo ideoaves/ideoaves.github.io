@@ -396,9 +396,12 @@ export function txt2html(text, hasTitle = true) {
   };
 }
 
-export function renderArticleBody({ title, authorId, tocBlock, bodyHtml, notice = "" }) {
-  const authorHtml = authorId ? `<div class="作った人たち">${authorId}</div>\n` : "";
-  return `<h1>${title}</h1>\n${authorHtml}${notice}${tocBlock}<div class="ブログ本文">\n${bodyHtml}\n</div>`;
+export function renderArticleBody({ title, authorId, date = "", tocBlock, bodyHtml, notice = "" }) {
+  const authorHtml =
+    authorId || date
+      ? `<div class="記事の情報"><div class="作った人たち">${authorId ?? ""}</div><div class="ブログの投稿時間">${date}</div></div>\n`
+      : "";
+  return `${tocBlock}<h1>${title}</h1>\n${authorHtml}${notice}<div class="ブログ本文">\n${bodyHtml}\n</div>`;
 }
 
 export function renderPreview(text) {

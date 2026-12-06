@@ -127,19 +127,6 @@ function redrawLines() {
 new ResizeObserver(redrawLines).observe(document.body);
 window.addEventListener('resize', redrawLines);
 
-/* codeをコピーします */
-
-document.querySelectorAll('code').forEach(el => {
-  el.addEventListener('click', () => {
-    navigator.clipboard.writeText(el.textContent)
-      .then(() => {
-        el.classList.add('コピー！');
-        setTimeout(() => el.removeAttribute('class'), 800);
-      });
-  });
-});
-
-
 /* ブログ用乱数生成機 */
 function rand() {
     return Math.floor(Math.random() * 201);
@@ -216,4 +203,20 @@ if (relatedBox) {
     if (relatedBox.children.length) relatedBox.hidden = false;
     else relatedBox.remove();
   });
+}
+
+/* 目次 */
+
+const tocBox = document.querySelector('.目次');
+if (tocBox) {
+  const links = [...tocBox.querySelectorAll('a')];
+  const heads = links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  const updateToc = () => {
+    const index = heads.findLastIndex(h => h.getBoundingClientRect().top <= innerHeight * 0.3);
+    links.forEach((a, i) => a.classList.toggle('いま', i === index));
+    const now = links[index];
+    if (now) tocBox.scrollTo({ top: now.offsetTop - (tocBox.clientHeight - now.offsetHeight) / 2, behavior: 'smooth' });
+  };
+  addEventListener('scroll', updateToc, { passive: true });
+  updateToc();
 }

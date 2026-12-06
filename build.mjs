@@ -124,6 +124,7 @@ function rfc822(dateStr) {
 function renderPage(inner, meta) {
     let html = template("frame.html");
     html = fillSlot(html, "<ページの中身>", inner.trim());
+    html = fillSlot(html, "<フッター>", meta.footer ?? "");
     html = fillSlot(html, "<タイトル>", meta.title ? escapeAttr(meta.title) + " " : "");
     html = fillSlot(html, "<説明>", escapeAttr(meta.description ?? ""));
     html = fillSlot(html, "<SNSのタイトル>", escapeAttr(meta.title || "Ideoaves"));
@@ -231,7 +232,7 @@ export function build() {
             fillSlot(
                 template("blogframe.html").trimEnd(),
                 "<ブログの中身>",
-                renderArticleBody({ ...a.parsed, title: a.title, bodyHtml, notice: a.private ? PRIVATE_NOTICE : "" }),
+                renderArticleBody({ ...a.parsed, title: a.title, date: a.date, bodyHtml, notice: a.private ? PRIVATE_NOTICE : "" }),
             ),
             "<記事のタイトル>",
             escapeAttr(a.title),
@@ -244,6 +245,7 @@ export function build() {
                 head: a.head,
                 image: !cover || isAbsoluteUrl(cover) ? cover : `${BLOG_URL}${cover}`,
                 rss: true,
+                footer: template("承認欲求.html").trimEnd(),
             }),
         );
     }
