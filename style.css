@@ -6,10 +6,12 @@
 :root {
     --背景色: #e0e0e0;
     --黒: #000;
+    --グレー: #333;
     --白: #FFF;
     --ハイライト: oklch(45% 0.4 265);
-    --ページなし: #6e6e6e;
+    --ライトグレー: #6e6e6e;
     --ra: 20px;
+    --下線の太さ: 0.5px;
     --段落の余白: 1.8em;
 }
 
@@ -146,6 +148,7 @@ a[href]:has(img, div) {
 
 a[href] {
     color: var(--ハイライト);
+    text-decoration-thickness: var(--下線の太さ);
     border: 1px solid var(--ハイライト);
     border-radius: var(--ra);
     padding: 2px 5px;
@@ -180,13 +183,12 @@ a[href].目立たないリンク {
     display: block;
     text-align: center;
     line-height: 1.5rem;
-    font-size: 0.7em;
-    margin-bottom: var(--段落の余白);
+    font-size: 0.9em;
+    color: var(--グレー);
 }
 
 .小さい文字 {
-    line-height: 1.5rem;
-    font-size: 0.7em;
+    color: var(--ライトグレー);
 }
 
 .上付き文字 {
@@ -203,7 +205,7 @@ a[href].目立たないリンク {
 }
 
 .下線 {
-    text-decoration: underline var(--ハイライト);
+    text-decoration: underline var(--ハイライト) var(--下線の太さ);
 }
 
 .つなぐ線 {
@@ -214,6 +216,7 @@ a[href].目立たないリンク {
     pointer-events: none;
     fill: none;
     stroke: var(--ハイライト);
+    stroke-width: var(--下線の太さ);
 }
 
 .囲い文字 {
@@ -362,7 +365,7 @@ td {
     display: inline-block;
     position: relative;
     cursor: help;
-    text-decoration: underline var(--白);
+    text-decoration: underline var(--白) var(--下線の太さ);
 }
 
 .カーソルを:focus-within .すると出る {
@@ -630,8 +633,8 @@ iframe:has(+ .コメント文字),
 }
 
 .空リンク[href] {
-    color: var(--ページなし);
-    border-color: var(--ページなし);
+    color: var(--ライトグレー);
+    border-color: var(--ライトグレー);
 }
 
 .承認欲求 {
