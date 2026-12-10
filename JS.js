@@ -220,3 +220,17 @@ if (tocBox) {
   addEventListener('scroll', updateToc, { passive: true });
   updateToc();
 }
+
+const closeZoom = () => document.querySelector('.拡大表示')?.remove();
+
+document.addEventListener('click', e => {
+  if (e.target.closest('.拡大表示')) return closeZoom();
+  const img = e.target.closest('.ブログの画像');
+  if (!img) return;
+  const zoom = document.createElement('div');
+  zoom.className = '拡大表示';
+  zoom.innerHTML = `<img alt="" src="${img.currentSrc || img.src}">`;
+  document.body.appendChild(zoom);
+});
+
+addEventListener('keydown', e => e.key === 'Escape' && closeZoom());

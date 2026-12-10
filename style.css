@@ -472,15 +472,33 @@ code {
 }
 
 /* blogの話 */
+.マス群,
+.ブログ群 {
+    box-sizing: border-box;
+    padding: 1px 0 0 1px;
+}
+
+.マス,
+a[href].マス,
+a[href].ブログ {
+    display: block;
+    margin: 0 -1px -1px 0;
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid var(--白);
+}
+
+.マス h2:first-child {
+    margin-top: 0;
+}
+
 .ブログ群 {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     width: 100%;
-    gap: 20px;
 }
 
-.ブログ {
-    display: block;
+a[href].ブログ {
     height: 330px;
     overflow: hidden;
 }
@@ -503,7 +521,7 @@ code {
 }
 
 .ブログ:hover {
-    filter: drop-shadow(0 0 100px var(--白));
+    box-shadow: 0 0 100px var(--白);
 }
 
 .ブログのサムネイル img {
@@ -563,6 +581,24 @@ code {
     margin: var(--段落の余白) auto;
     width: 75%;
     max-height: 500px;
+    object-fit: contain;
+    cursor: zoom-in;
+}
+
+.拡大表示 {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--背景色);
+    cursor: zoom-out;
+}
+
+.拡大表示 img {
+    max-width: 95vw;
+    max-height: 95vh;
     object-fit: contain;
 }
 
@@ -690,6 +726,11 @@ iframe:has(+ .コメント文字),
         width: 800px;
     }
 
+    body:has(.ブログ本文):not(:has(.目次)) main {
+        margin-left: auto;
+        margin-right: auto;
+    }
+
     .目次 {
         float: right;
         position: sticky;
@@ -741,12 +782,8 @@ iframe:has(+ .コメント文字),
         margin-bottom: 20px;
     }
 
-    .ブログ {
+    a[href].ブログ {
         height: auto;
-    }
-
-    .ブログ群 {
-        gap: 10px;
     }
 
     .ブログのサムネイル img {
@@ -760,33 +797,5 @@ iframe:has(+ .コメント文字),
     .ブログの映像,
     iframe {
         width: 100%;
-    }
-}
-
-/* 4K用 */
-
-@media screen and (min-width:2000px) {
-    body {
-        width: 1800px;
-    }
-
-    body:has(.ブログ本文) main {
-        width: 1500px;
-    }
-
-    .目次 {
-        margin-right: -530px;
-    }
-
-    .横に狭い分類 {
-        max-width: 1000px;
-    }
-
-    .ブログの画像 {
-        width: 80%;
-    }
-
-    .ブログの映像 {
-        width: 70%;
     }
 }
