@@ -503,9 +503,33 @@ a[href].ブログ {
     overflow: hidden;
 }
 
+.ブログのタイトル {
+    container-type: inline-size;
+    overflow: hidden;
+}
+
 .ブログ h2 {
     font-size: 1.3em;
     line-height: 1.3;
+    white-space: nowrap;
+    width: max-content;
+    animation: 左右に流れる 5s linear infinite;
+}
+
+@keyframes 左右に流れる {
+    0%,
+    30% {
+        translate: 0;
+    }
+
+    70%,100% {
+        translate: min(0px, calc(110cqw - 110%));
+    }
+}
+
+.ブログ h2[data-title]::after {
+    content: attr(data-title);
+    padding-left: 3em;
 }
 
 .ブログの最初 {
