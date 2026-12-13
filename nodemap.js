@@ -259,11 +259,13 @@ if (mapBox) {
   if (!baked) layoutMap(map);
   center();
   Promise.all([document.fonts.ready, headerReady]).then(() => {
-    if (baked && !stale() && !location.search.includes('record')) return;
-    layoutMap(map);
-    center();
+    if (!baked || stale() || location.search.includes('record')) layoutMap(map);
+    requestAnimationFrame(center);
   });
+  addEventListener('load', () => requestAnimationFrame(center));
+  addEventListener('pageshow', () => requestAnimationFrame(center));
   mapBox.addEventListener('wheel', () => touched = true, { passive: true });
+  mapBox.addEventListener('touchstart', () => touched = true, { passive: true });
 
   mapBox.addEventListener('pointerover', e => {
     const id = e.target.closest('.地図のカード:not(.独り言), .リンクのノード')?.dataset.ノード;
