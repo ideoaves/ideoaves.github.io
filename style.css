@@ -1,6 +1,5 @@
 /* 基本的な構成ですね */
 
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@330&family=Zen+Kaku+Gothic+New&display=swap');
 
 /* 汎用設定 */
 :root {
@@ -92,7 +91,7 @@ body::after {
 
 p,
 ul {
-    margin-bottom: var(--段落の余白);
+    margin: var(--段落の余白) 0;
 }
 
 
@@ -436,10 +435,6 @@ code {
     margin-right: 0.5em;
 }
 
-.SNSへのリンクたち a:hover {
-    padding: 2px 50px;
-}
-
 /* worksの話 */
 
 .作品 {
@@ -530,6 +525,117 @@ a[href].ブログ {
 .ブログ h2[data-title]::after {
     content: attr(data-title);
     padding-left: 3em;
+}
+
+.地図の外 {
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+    scrollbar-width: none;
+    cursor: grab;
+    font-size: 16px;
+}
+
+.ヘッダーの置き場 {
+    text-align: center;
+}
+
+.地図の外.ドラッグ中 {
+    user-select: none;
+    cursor: grabbing;
+}
+
+.地図 {
+    position: relative;
+}
+
+.地図:not(.配置済み) {
+    visibility: hidden;
+}
+
+.地図のノード {
+    cursor: auto;
+}
+
+.地図の線 {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.地図の線 path {
+    fill: none;
+    stroke: var(--白);
+}
+
+.地図の線 path.光る {
+    fill: var(--背景色);
+    filter: url(#光);
+}
+
+.地図のノード {
+    position: absolute;
+    width: max-content;
+    max-width: var(--幅);
+}
+
+.地図のカード {
+    width: 300px;
+}
+
+.独り言の本文 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+}
+
+.独り言の本文 p {
+    margin: 0;
+}
+
+.地図のカード:not(.大きいカード, .独り言) {
+    width: 210px;
+}
+
+.地図のカード .ブログのサムネイル img {
+    height: auto;
+    aspect-ratio: 3 / 2;
+}
+
+.地図のノード code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.地図のノード .ロゴ {
+    aspect-ratio: 1097.1 / 203.7;
+}
+
+.地図のノード .扉絵 img {
+    height: auto;
+}
+
+.地図のノード .扉絵 {
+    width: 100%;
+}
+
+.リンクのノード>a[href] {
+    display: block;
+    border-color: transparent;
+    color: var(--黒);
+    text-decoration: none;
+}
+
+.地図のノード>a[href].ブログ {
+    margin: 0;
+    height: auto;
+    border: none;
+}
+
+.地図のノード>a[href].ブログ:hover {
+    box-shadow: none;
 }
 
 .ブログの最初 {
@@ -776,6 +882,11 @@ iframe:has(+ .コメント文字),
         padding: 5px;
         margin: 0 auto;
         font-size: 0.8em;
+    }
+
+    .地図 {
+        scale: 0.5;
+        transform-origin: 0 0;
     }
 
     .おおきな分類 {

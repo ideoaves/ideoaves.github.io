@@ -75,7 +75,7 @@ function draw() {
 }
 
 /* ページの書式についてです */
-fetch("/header.html")
+const headerReady = fetch("/header.html")
   .then(res => res.text())
   .then(html => {
     document.getElementById("ヘッダー").innerHTML = html;

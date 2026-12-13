@@ -311,6 +311,12 @@ export function txt2html(text, hasTitle = true) {
       continue;
     }
 
+    if (line.trim() === "---") {
+      close();
+      blocks.push("<hr>");
+      continue;
+    }
+
     // 字下げした行頭のタグは箇条書きと紛らわしいので、閉じるまで生HTMLとして通す
     let raw;
     if ((raw = line.match(/^\s+<([a-zA-Z][a-zA-Z0-9]*)/))) {
