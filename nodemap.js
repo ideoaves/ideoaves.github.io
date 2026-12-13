@@ -250,10 +250,10 @@ if (mapBox) {
   const center = () => {
     if (touched) return;
     const target = hashTarget(location.hash);
-    if (target) return centerOn(target, 'instant');
+    if (target) return centerOn(target, 'auto');
     const box = document.getElementById('index').getBoundingClientRect();
     const view = mapBox.getBoundingClientRect();
-    mapBox.scrollBy({ left: box.left + box.width / 2 - view.left - view.width / 2, top: box.top - view.top - startTop, behavior: 'instant' });
+    mapBox.scrollBy({ left: box.left + box.width / 2 - view.left - view.width / 2, top: box.top - view.top - startTop, behavior: 'auto' });
   };
   const baked = map.classList.contains('配置済み');
   if (!baked) layoutMap(map);
