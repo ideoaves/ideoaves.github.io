@@ -291,8 +291,13 @@ if (mapBox) {
     dragged = false;
   });
   const dragThreshold = 5;
+  const release = () => {
+    drag = null;
+    mapBox.classList.remove('ドラッグ中');
+  };
   addEventListener('pointermove', e => {
     if (!drag) return;
+    if (!e.buttons) return release();
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     if (!dragged && Math.hypot(dx, dy) < dragThreshold) return;
@@ -301,10 +306,8 @@ if (mapBox) {
     getSelection().removeAllRanges();
     mapBox.scrollTo(drag.left - dx, drag.top - dy);
   });
-  addEventListener('pointerup', () => {
-    drag = null;
-    mapBox.classList.remove('ドラッグ中');
-  });
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
   mapBox.addEventListener('mousedown', e => {
     if (e.detail > 1 && !onText(e.clientX, e.clientY)) e.preventDefault();
   });

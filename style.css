@@ -549,6 +549,11 @@ a[href].ブログ {
     position: relative;
 }
 
+.地図 a,
+.地図 img {
+    -webkit-user-drag: none;
+}
+
 .地図:not(.配置済み) {
     visibility: hidden;
 }
