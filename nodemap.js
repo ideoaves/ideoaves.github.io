@@ -254,7 +254,12 @@ if (mapBox) {
   const center = () => {
     if (touched) return;
     const target = hashTarget(location.hash);
-    centerOn(target || document.getElementById('index'), 'auto', !target);
+    const hold = frames => {
+      if (touched || frames <= 0) return;
+      centerOn(target || document.getElementById('index'), 'auto', !target);
+      requestAnimationFrame(() => hold(frames - 1));
+    };
+    hold(30);
   };
   const baked = map.classList.contains('配置済み');
   if (!baked) layoutMap(map);
