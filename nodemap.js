@@ -10,6 +10,7 @@ const cornerRadius = 16;
 const cardMinWidth = 160;
 const cardMaxWidth = 380;
 const cardFill = 0.8;
+const tweetMaxWidth = 200;
 const startTop = 40;
 
 const headerSlot = document.querySelector('.ヘッダーの置き場');
@@ -211,7 +212,7 @@ function layoutMap(map, fit = true) {
       return (v[1] - p.y) * (w[1] - p.y) <= 0 && v[1] !== w[1] ? [v[0] + (w[0] - v[0]) * (p.y - v[1]) / (w[1] - v[1])] : [];
     });
     const chord = xs.length ? Math.max(...xs) - Math.min(...xs) : p.w;
-    p.el.style.width = `${Math.min(cardMaxWidth, Math.max(cardMinWidth, chord * cardFill))}px`;
+    p.el.style.width = `${Math.min(p.el.classList.contains('ツイート') ? tweetMaxWidth : cardMaxWidth, Math.max(cardMinWidth, chord * cardFill))}px`;
   });
   layoutMap(map, false);
 }
@@ -293,10 +294,10 @@ if (mapBox) {
   let drag = null;
   let dragged = false;
   mapBox.addEventListener('pointerdown', e => {
+    dragged = false;
     if (e.pointerType !== 'mouse' || e.button || onText(e.clientX, e.clientY)) return;
     drag = { x: e.clientX, y: e.clientY, left: mapBox.scrollLeft, top: mapBox.scrollTop };
     touched = true;
-    dragged = false;
   });
   const dragThreshold = 5;
   const release = () => {

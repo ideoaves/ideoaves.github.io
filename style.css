@@ -587,6 +587,12 @@ a[href].ブログ {
     position: absolute;
     width: max-content;
     max-width: var(--幅);
+    filter: grayscale(1);
+}
+
+.地図のノード:hover,
+#index {
+    filter: none;
 }
 
 .地図のカード {
@@ -603,6 +609,26 @@ a[href].ブログ {
 
 .独り言の本文 p {
     margin: 0;
+}
+
+.地図のカード.ツイート {
+    max-width: max-content;
+}
+
+.ツイートの見出し {
+    display: flex;
+    justify-content: space-between;
+    gap: 1em;
+}
+
+.ツイートの本文 p {
+    margin: 0;
+}
+
+.ツイートの本文 img {
+    display: block;
+    width: 100%;
+    height: auto;
 }
 
 .地図のカード:not(.大きいカード, .独り言) {

@@ -16,6 +16,19 @@ const INDEX_PATH = path.join(ROOT, "index.html");
 const CHROME_PATH = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const MICROBLOG_PATH = path.join(ROOT, "はづくの独り言.md");
 const BIG_CARDS = ["1枚絵MV史の試論", "25年 日記", "26年前期 日記", "26年後期 日記", "Cosmic Standard font", "Omniverse Lifegame"];
+const TWEET_ACCOUNTS = { hazuqu: "hazuqu", sian: "olime_sian", yimiru: "Ph_wa_Yimiru" };
+const BSKY_ACCOUNTS = { yimiru: "ph-wa-yimiru.bsky.social" };
+const TWEET_COUNT = 2;
+const TWEET_TTL = 30 * 60 * 1000;const NITTER_INSTANCES = [
+    "https://nitter.perennialte.ch",
+    "https://xcancel.com",
+    "https://nitter.poast.org",
+    "https://nitter.tiekoetter.com",
+    "https://nitter.space",
+    "https://lightbrd.com",
+    "https://nitter.privacydev.net",
+    "https://nitter.net",
+];
 
 const SITE = "https://ideoaves.github.io";
 const BLOG_URL = `${SITE}/blog/`;
@@ -209,6 +222,78 @@ function microblogNodes() {
         .join("\n\n\n");
 }
 
+async function nitterFeed(user, instances = NITTER_INSTANCES) {
+    if (!instances.length) return "";
+    const xml = await fetch(`${instances[0]}/${user}/rss`, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(15000) })
+        .then((res) => (res.ok ? res.text() : ""))
+        .catch(() => "");
+    return xml.includes("<item>") ? xml : nitterFeed(user, instances.slice(1));
+}
+
+function parseTweets(xml, user) {
+    const tag = (item, name) => item.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`))?.[1] ?? "";
+    return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)]
+        .map((m) => m[1])
+        .filter((item) => tag(item, "dc:creator").toLowerCase() === `@${user}`.toLowerCase() && !tag(item, "title").startsWith("R to @"))
+        .map((item) => ({
+            user,
+            time: Date.parse(tag(item, "pubDate")),
+            html: tag(item, "description")
+                .replace(/^<!\[CDATA\[|\]\]>$/g, "")
+                .replace(/<hr\s*\/?>[\s\S]*/, "")
+                .replace(/<\/?a\b[^>]*>/g, "")
+                .replace(/<br>\s*(Video|GIF)\s*<br>/g, "")
+                .replace(/<img src="[^"]*?\/pic\/([^"]+)"[^>]*>/g, (_, pic) => {
+                    const src = decodeURIComponent(pic).replace(/^orig\//, "");
+                    return `<img alt="" src="${src.startsWith("http") ? src : `https://pbs.twimg.com/${src}`}">`;
+                }),
+            link: tag(item, "link").replace(/^https?:\/\/[^/]+/, "https://x.com").replace(/#m$/, ""),
+        }));
+}
+
+async function bskyPosts(handle) {
+    if (!handle) return [];
+    const json = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${handle}&limit=10&filter=posts_no_replies`, { signal: AbortSignal.timeout(15000) })
+        .then((res) => (res.ok ? res.json() : {}))
+        .catch(() => ({}));
+    return (json.feed ?? [])
+        .filter((f) => !f.reason)
+        .map(({ post }) => {
+            const media = post.embed?.media ?? post.embed;
+            const pics = [...(media?.images ?? []).map((img) => [img.thumb, img.aspectRatio]), ...(media?.items ?? []).map((img) => [img.thumbnail, img.aspectRatio]), ...(media?.thumbnail ? [[media.thumbnail, media.aspectRatio]] : [])];
+            return {
+                user: handle,
+                time: Date.parse(post.record.createdAt),
+                html: `<p>${escapeXml(post.record.text).replace(/\n/g, "<br>")}</p>${pics.map(([src, size]) => `<img alt="" src="${src}"${size ? ` width="${size.width}" height="${size.height}"` : ""}>`).join("")}`,
+                link: `https://bsky.app/profile/${handle}/post/${post.uri.split("/").pop()}`,
+            };
+        });
+}
+
+let tweetNodes = "";
+let tweetsAt = 0;
+async function fetchTweets() {
+    if (Date.now() - tweetsAt < TWEET_TTL) return;
+    tweetsAt = Date.now();
+    const owners = [...new Set([...Object.keys(TWEET_ACCOUNTS), ...Object.keys(BSKY_ACCOUNTS)])];
+    const feeds = await Promise.all(
+        owners.map(async (owner) => {
+            const user = TWEET_ACCOUNTS[owner];
+            const [xml, sky] = await Promise.all([user ? nitterFeed(user) : "", bskyPosts(BSKY_ACCOUNTS[owner])]);
+            return [owner, [...parseTweets(xml, user), ...sky].sort((a, b) => b.time - a.time).slice(0, TWEET_COUNT)];
+        }),
+    );
+    tweetNodes = feeds
+        .flatMap(([owner, posts]) =>
+            posts.map(
+                (t, i) =>
+                    `<div class="地図のノード 地図のカード ツイート" data-ノード="tweet-${owner}-${i}" data-つながり="${owner}"><a href="${t.link}"><div class="ツイートの見出し 小さい文字"><span>@${t.user}</span><span>${new Date(t.time).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", month: "2-digit", day: "2-digit" })}</span></div><div class="ツイートの本文">${t.html.replace(/(<img[^>]*>)([\s\S]*)/, (_, first, rest) => first + rest.replace(/<img[^>]*>/g, ""))}</div></a></div>`,
+            ),
+        )
+        .join("\n\n\n");
+    console.log(`ツイート取得：${feeds.map(([owner, posts]) => `${owner} ${posts.length}件`).join("、")}`);
+}
+
 function writeIndex(articlesSorted) {
     const card = (id, html, owners, title) =>
         `<div class="地図のノード 地図のカード${BIG_CARDS.includes(title) ? " 大きいカード" : ""}" data-ノード="${id}" data-つながり="${owners.filter(Boolean).join(" ")}">${html}</div>`;
@@ -225,6 +310,9 @@ ${template("main_nodes.html").trimEnd()}
 
 
 ${microblogNodes()}
+
+
+${tweetNodes}
 
 
 ${cards}
@@ -471,6 +559,7 @@ function watch() {
         timer = setTimeout(async () => {
             try {
                 await loadParser();
+                await fetchTweets();
                 build();
             } catch (e) {
                 console.error(e.message);
@@ -489,5 +578,6 @@ function watch() {
 }
 
 await loadParser();
+await fetchTweets();
 build();
 if (process.argv.includes("--watch")) watch();
