@@ -527,6 +527,11 @@ a[href].ブログ {
     padding-left: 3em;
 }
 
+.地図 .ブログ h2 {
+    white-space: normal;
+    animation: none;
+}
+
 .地図の外 {
     position: fixed;
     inset: 0;
