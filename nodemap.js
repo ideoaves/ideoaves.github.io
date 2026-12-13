@@ -235,14 +235,18 @@ function record(map, all, cells, rounded) {
 
 const mapBox = document.querySelector('.地図の外');
 if (mapBox) {
-  const centerOn = (el, behavior) => {
+  const map = mapBox.querySelector('.地図');
+  const centerOn = (el, behavior, fromTop) => {
     const box = el.getBoundingClientRect();
-    const view = mapBox.getBoundingClientRect();
-    mapBox.scrollBy({ left: box.left + box.width / 2 - view.left - view.width / 2, top: box.top + box.height / 2 - view.top - view.height / 2, behavior });
+    const origin = map.getBoundingClientRect();
+    mapBox.scrollTo({
+      left: box.left - origin.left + box.width / 2 - mapBox.clientWidth / 2,
+      top: fromTop ? box.top - origin.top - startTop : box.top - origin.top + box.height / 2 - mapBox.clientHeight / 2,
+      behavior,
+    });
   };
   const hashTarget = hash => hash && document.getElementById(decodeURIComponent(hash.slice(1)));
   let touched = false;
-  const map = mapBox.querySelector('.地図');
   const stale = () => [...map.querySelectorAll('.地図のノード')].some(el => {
     const [w, h] = (el.dataset.寸法 ?? '').split(' ').map(Number);
     return !w || Math.abs(el.offsetWidth - w) > 2 || Math.abs(el.offsetHeight - h) > 2;
@@ -250,10 +254,7 @@ if (mapBox) {
   const center = () => {
     if (touched) return;
     const target = hashTarget(location.hash);
-    if (target) return centerOn(target, 'auto');
-    const box = document.getElementById('index').getBoundingClientRect();
-    const view = mapBox.getBoundingClientRect();
-    mapBox.scrollBy({ left: box.left + box.width / 2 - view.left - view.width / 2, top: box.top - view.top - startTop, behavior: 'auto' });
+    centerOn(target || document.getElementById('index'), 'auto', !target);
   };
   const baked = map.classList.contains('配置済み');
   if (!baked) layoutMap(map);
