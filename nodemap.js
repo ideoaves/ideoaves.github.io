@@ -14,6 +14,15 @@ const tweetMaxWidth = 200;
 const startTop = 40;
 const bskyAccounts = { yimiru: 'ph-wa-yimiru.bsky.social' };
 const tweetCount = 2;
+const moldColors = { hazuqu: '#00F', sian: '#fdcb06', yimiru: '#707070' };
+const moldNeutral = '#FFF';
+const moldOpacity = 0.4;
+const moldWidth = 1;
+const moldReach = 40;
+const subMoldWidth = 5;
+const moldTip = 10;
+const moldBlur = 0;
+const moldDot = 3;
 
 const headerSlot = document.querySelector('.ヘッダーの置き場');
 if (headerSlot) headerSlot.append(document.getElementById("ヘッダー"));
@@ -24,8 +33,7 @@ function layoutMap(map, fit = true) {
     el.classList.toggle('リンクのノード', only?.tagName === 'A' && el.textContent.trim() === only.textContent.trim());
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    const scale = parseFloat(getComputedStyle(el).scale) || 1;
-    return [el.dataset.ノード, { el, w, h, r: Math.hypot(w, h) / 2 * scale }];
+    return [el.dataset.ノード, { el, w, h, r: Math.hypot(w, h) / 2 * (parseFloat(getComputedStyle(el).scale) || 1) }];
   }));
   const all = [...items.values()];
   const cards = all.filter(item => item.el.classList.contains('地図のカード'));
@@ -35,7 +43,6 @@ function layoutMap(map, fit = true) {
   const home = items.get(document.getElementById('index')?.dataset.ノード) ?? fixed[0];
   const placed = [];
 
-  const fits = (x, y, r) => placed.every(p => Math.hypot(p.x - x, p.y - y) >= p.r + r + mapGap);
   const settle = (item, x, y) => {
     item.x = x;
     item.y = y;
@@ -44,7 +51,7 @@ function layoutMap(map, fit = true) {
   const pushOut = (item, from, angle, d = 0) => {
     const x = from.x + Math.cos(angle) * d;
     const y = from.y + Math.sin(angle) * d;
-    return fits(x, y, item.r) ? settle(item, x, y) : pushOut(item, from, angle, d + 4);
+    return placed.every(p => Math.hypot(p.x - x, p.y - y) >= p.r + item.r + mapGap) ? settle(item, x, y) : pushOut(item, from, angle, d + 4);
   };
   const childrenOf = parent => fixed.filter(c => c !== home && ownersOf(c)[0] === parent);
   const mass = item => item.r ** 2
@@ -58,10 +65,9 @@ function layoutMap(map, fit = true) {
       : from + (to - from) * (raw.indexOf(c) + 0.5) / raw.length;
     const turn = a => ((a - from) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
     const children = [...raw].sort((a, b) => turn(hint(a)) - turn(hint(b)));
-    const total = children.reduce((sum, c) => sum + mass(c), 0);
     const sectors = children.reduce((list, c) => {
       const start = list.length ? list.at(-1).end : from;
-      return [...list, { c, start, end: start + (to - from) * mass(c) / total }];
+      return [...list, { c, start, end: start + (to - from) * mass(c) / children.reduce((sum, o) => sum + mass(o), 0) }];
     }, []);
     const offset = parent === home
       ? Math.atan2(...sectors.reduce(([s, k], { c, start, end }) => [s + Math.sin(hint(c) - (start + end) / 2), k + Math.cos(hint(c) - (start + end) / 2)], [0, 0]))
@@ -86,8 +92,7 @@ function layoutMap(map, fit = true) {
     crowd.set(key, k + 1);
     const cx = around.reduce((sum, a) => sum + a.x, 0) / around.length;
     const cy = around.reduce((sum, a) => sum + a.y, 0) / around.length;
-    const outward = around[0] === home ? 0 : Math.atan2(cy - home.y, cx - home.x);
-    const angle = outward + Math.sin(k * 2.39996) * Math.PI / 2;
+    const angle = (around[0] === home ? 0 : Math.atan2(cy - home.y, cx - home.x)) + Math.sin(k * 2.39996) * Math.PI / 2;
     const d = around[0].r + item.r + mapGap + k * item.r / 2;
     item.x = cx + Math.cos(angle) * d;
     item.y = cy + Math.sin(angle) * d;
@@ -162,50 +167,98 @@ function layoutMap(map, fit = true) {
     p.el.style.top = `${p.y - top - p.h / 2}px`;
   });
 
-  const clip = (poly, nx, ny, c) => poly.flatMap((p, i) => {
-    const q = poly[(i + 1) % poly.length];
-    const pv = p[0] * nx + p[1] * ny - c;
-    const qv = q[0] * nx + q[1] * ny - c;
-    const cut = pv * qv < 0 ? [[p[0] + (q[0] - p[0]) * pv / (pv - qv), p[1] + (q[1] - p[1]) * pv / (pv - qv)]] : [];
-    return pv <= 0 ? [p, ...cut] : cut;
-  });
   const rim = all.flatMap(a => Array.from({ length: 16 }, (_, i) => [
     a.x + Math.cos(i / 16 * 2 * Math.PI) * (a.r + hullMargin),
     a.y + Math.sin(i / 16 * 2 * Math.PI) * (a.r + hullMargin),
   ])).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const keep = (chain, p) => chain.length >= 2 && cross(chain.at(-2), chain.at(-1), p) <= 0 ? keep(chain.slice(0, -1), p) : [...chain, p];
-  const lower = rim.reduce(keep, []);
-  const upper = [...rim].reverse().reduce(keep, []);
-  const hull = [...lower.slice(0, -1), ...upper.slice(0, -1)];
-  const cells = all.map(a => all.reduce((poly, b) => b === a ? poly : clip(
-    poly,
-    b.x - a.x,
-    b.y - a.y,
-    (b.x * b.x + b.y * b.y - a.x * a.x - a.y * a.y - b.r * b.r + a.r * a.r) / 2,
-  ), hull));
+  const keep = (chain, [x, y]) => {
+    const [o, a] = chain.slice(-2);
+    return chain.length >= 2 && (a[0] - o[0]) * (y - o[1]) - (a[1] - o[1]) * (x - o[0]) <= 0 ? keep(chain.slice(0, -1), [x, y]) : [...chain, [x, y]];
+  };
+  const hull = [...rim.reduce(keep, []).slice(0, -1), ...[...rim].reverse().reduce(keep, []).slice(0, -1)];
+  const cells = all.map(a => all.reduce((poly, b) => {
+    if (b === a) return poly;
+    const nx = b.x - a.x;
+    const ny = b.y - a.y;
+    const c = (b.x * b.x + b.y * b.y - a.x * a.x - a.y * a.y - b.r * b.r + a.r * a.r) / 2;
+    return poly.flatMap((p, i) => {
+      const q = poly[(i + 1) % poly.length];
+      const pv = p[0] * nx + p[1] * ny - c;
+      const qv = q[0] * nx + q[1] * ny - c;
+      const cut = pv * qv < 0 ? [[p[0] + (q[0] - p[0]) * pv / (pv - qv), p[1] + (q[1] - p[1]) * pv / (pv - qv)]] : [];
+      return pv <= 0 ? [p, ...cut] : cut;
+    });
+  }, hull));
 
   const svg = map.querySelector('.地図の線');
   svg.setAttribute('width', width);
   svg.setAttribute('height', height);
-  const glow = '<defs><filter id="光" x="-50%" y="-50%" width="200%" height="200%"><feFlood flood-color="#fff" result="白"/><feComposite in="白" in2="SourceAlpha" operator="in" result="影"/><feGaussianBlur in="影" stdDeviation="30" result="ぼかし"/><feMerge><feMergeNode in="ぼかし"/><feMergeNode in="ぼかし"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
   const toward = (from, to, ox, oy) => {
     const d = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
     const t = Math.min(cornerRadius, d / 2) / d;
     return [from[0] + (to[0] - from[0]) * t - ox, from[1] + (to[1] - from[1]) * t - oy];
   };
-  const rounded = (poly, ox, oy) => poly.map((v, i) => {
-    const before = toward(v, poly[(i - 1 + poly.length) % poly.length], ox, oy);
-    const after = toward(v, poly[(i + 1) % poly.length], ox, oy);
-    return `${i ? 'L' : 'M'} ${before} Q ${v[0] - ox},${v[1] - oy} ${after}`;
-  }).join(' ') + ' Z';
-  svg.innerHTML = glow + cells.map((poly, i) => `<path data-ノード="${all[i].el.dataset.ノード}" d="${rounded(poly, left, top)}"/>`).join('');
+  const rounded = (poly, ox, oy) => poly.map((v, i) =>
+    `${i ? 'L' : 'M'} ${toward(v, poly[(i - 1 + poly.length) % poly.length], ox, oy)} Q ${v[0] - ox},${v[1] - oy} ${toward(v, poly[(i + 1) % poly.length], ox, oy)}`,
+  ).join(' ') + ' Z';
+  const familyOf = item => item.el.dataset.ノード in moldColors ? item.el.dataset.ノード : ownersOf(item)[0] ? familyOf(ownersOf(item)[0]) : '';
+  const linkColor = ([a, b]) => moldColors[familyOf(a)] ?? moldColors[familyOf(b)] ?? moldNeutral;
+  const at = item => [Math.round(item.x - left), Math.round(item.y - top)];
+  const webAt = (c, arms) => {
+    const [cx, cy] = at(c);
+    const spokes = arms.map(({ to, color, reach }) => {
+      const angle = Math.atan2(to.y - c.y, to.x - c.x);
+      const half = Math.hypot(to.x - c.x, to.y - c.y) / 2;
+      const point = r => [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r];
+      return { color, angle, tip: point(Math.min(reach * moldTip, half)), base: point(Math.min(reach, half)) };
+    }).sort((u, v) => u.angle - v.angle);
+    const xy = p => p.map(Math.round).join();
+    return spokes.flatMap((s, i) => {
+      const n = spokes[(i + 1) % spokes.length];
+      const gap = ((n.angle - s.angle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      if (n === s || n.color !== s.color || gap >= Math.PI) return [];
+      const deep = [0, 1].map(k => ([cx, cy][k] + (s.base[k] + n.base[k]) / 2) / 2);
+      const side = [0, 1].map(k => (s.base[k] - n.base[k]) / 4);
+      return [{ color: s.color, shape: `<path d="M ${cx},${cy} L ${xy(s.tip)} C ${xy(s.base)} ${xy(deep.map((v, k) => v + side[k]))} ${xy(deep)} C ${xy(deep.map((v, k) => v - side[k]))} ${xy(n.base)} ${xy(n.tip)} Z"/>` }];
+    });
+  };
+  svg.innerHTML = `<defs><filter id="光" x="-50%" y="-50%" width="200%" height="200%"><feFlood flood-color="#fff" result="白"/><feComposite in="白" in2="SourceAlpha" operator="in" result="影"/><feGaussianBlur in="影" stdDeviation="30" result="ぼかし"/><feMerge><feMergeNode in="ぼかし"/><feMergeNode in="ぼかし"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="粘菌" filterUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><feGaussianBlur stdDeviation="${moldBlur}"/></filter></defs>` + Object.entries(Object.groupBy([
+    ...links.map(([a, b]) => ({ color: linkColor([a, b]), shape: `<line x1="${at(a)[0]}" y1="${at(a)[1]}" x2="${at(b)[0]}" y2="${at(b)[1]}"/>` })),
+    ...all.flatMap(p => webAt(p, links.filter(link => link.includes(p)).map(link => ({ to: link[0] === p ? link[1] : link[0], color: linkColor(link), reach: moldReach })))),
+    ...links.flatMap(([a, b], i) => links.slice(i + 1).flatMap(([c, d]) => {
+      const color = linkColor([a, b]);
+      if ([a, b].some(e => e === c || e === d) || color !== linkColor([c, d])) return [];
+      const den = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
+      const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / den;
+      const u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / den;
+      if (!(t > 0 && t < 1 && u > 0 && u < 1)) return [];
+      return webAt({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, [a, b, c, d].map(to => ({ to, color, reach: subMoldWidth })));
+    })),
+    ...all.flatMap(p => Object.entries(Object.groupBy(links.filter(link => link.includes(p)), linkColor))
+      .filter(([, own]) => own.length === 1)
+      .map(([color]) => ({ color, shape: `<circle cx="${at(p)[0]}" cy="${at(p)[1]}" r="${moldDot}"/>` }))),
+  ], m => m.color)).map(([color, list]) => `<g fill="${color}" stroke="${color}" stroke-width="${moldWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="${moldOpacity}" filter="url(#粘菌)">${list.map(m => m.shape).join('')}</g>`).join('') + cells.map((poly, i) => `<path data-ノード="${all[i].el.dataset.ノード}" d="${rounded(poly, left, top)}"/>`).join('');
   cells.forEach((poly, i) => {
     const p = all[i];
     p.el.style.clipPath = `path("${rounded(poly, p.x - p.w / 2, p.y - p.h / 2)}")`;
   });
   map.classList.add('配置済み');
-  if (!fit) return record(map, all, cells, rounded);
+  if (!fit) {
+    if (location.search.includes('record')) map.dataset.配置 = JSON.stringify({
+      width: map.style.width,
+      height: map.style.height,
+      svg: svg.innerHTML,
+      nodes: Object.fromEntries(all.map((p, i) => [p.el.dataset.ノード, {
+        left: p.el.style.left,
+        top: p.el.style.top,
+        width: p.el.style.width,
+        clip: rounded(cells[i], p.x - p.w / 2, p.y - p.h / 2),
+        size: `${p.el.offsetWidth} ${p.el.offsetHeight}`,
+        link: p.el.classList.contains('リンクのノード'),
+      }])),
+    });
+    return;
+  }
   cells.forEach((poly, i) => {
     const p = all[i];
     if (!cards.includes(p)) return;
@@ -213,27 +266,9 @@ function layoutMap(map, fit = true) {
       const w = poly[(k + 1) % poly.length];
       return (v[1] - p.y) * (w[1] - p.y) <= 0 && v[1] !== w[1] ? [v[0] + (w[0] - v[0]) * (p.y - v[1]) / (w[1] - v[1])] : [];
     });
-    const chord = xs.length ? Math.max(...xs) - Math.min(...xs) : p.w;
-    p.el.style.width = `${Math.min(p.el.classList.contains('ツイート') ? tweetMaxWidth : cardMaxWidth, Math.max(cardMinWidth, chord * cardFill))}px`;
+    p.el.style.width = `${Math.min(p.el.classList.contains('ツイート') ? tweetMaxWidth : cardMaxWidth, Math.max(cardMinWidth, (xs.length ? Math.max(...xs) - Math.min(...xs) : p.w) * cardFill))}px`;
   });
   layoutMap(map, false);
-}
-
-function record(map, all, cells, rounded) {
-  if (!location.search.includes('record')) return;
-  map.dataset.配置 = JSON.stringify({
-    width: map.style.width,
-    height: map.style.height,
-    svg: map.querySelector('.地図の線').innerHTML,
-    nodes: Object.fromEntries(all.map((p, i) => [p.el.dataset.ノード, {
-      left: p.el.style.left,
-      top: p.el.style.top,
-      width: p.el.style.width,
-      clip: rounded(cells[i], p.x - p.w / 2, p.y - p.h / 2),
-      size: `${p.el.offsetWidth} ${p.el.offsetHeight}`,
-      link: p.el.classList.contains('リンクのノード'),
-    }])),
-  });
 }
 
 const mapBox = document.querySelector('.地図の外');
@@ -250,10 +285,6 @@ if (mapBox) {
   };
   const hashTarget = hash => hash && document.getElementById(decodeURIComponent(hash.slice(1)));
   let touched = false;
-  const stale = () => [...map.querySelectorAll('.地図のノード')].some(el => {
-    const [w, h] = (el.dataset.寸法 ?? '').split(' ').map(Number);
-    return !w || Math.abs(el.offsetWidth - w) > 2 || Math.abs(el.offsetHeight - h) > 2;
-  });
   const center = () => {
     if (touched) return;
     const target = hashTarget(location.hash);
@@ -264,41 +295,43 @@ if (mapBox) {
     };
     hold(30);
   };
-  const bskyCard = (owner, handle, post) => {
-    const media = post.embed?.media ?? post.embed;
-    const [src, size] = [...(media?.images ?? []).map(img => [img.thumb, img.aspectRatio]), ...(media?.items ?? []).map(img => [img.thumbnail, img.aspectRatio]), ...(media?.thumbnail ? [[media.thumbnail, media.aspectRatio]] : [])][0] ?? [];
-    const time = Date.parse(post.record.createdAt);
-    const el = document.createElement('div');
-    el.className = '地図のノード 地図のカード ツイート';
-    el.dataset.つながり = owner;
-    el.dataset.時刻 = time;
-    el.innerHTML = `<a href="https://bsky.app/profile/${handle}/post/${post.uri.split('/').pop()}"><div class="ツイートの見出し 小さい文字"><span>@${handle}</span><span>${new Date(time).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: '2-digit', day: '2-digit' })}</span></div><div class="ツイートの本文"><p></p>${src ? `<img alt="" src="${src}"${size ? ` width="${size.width}" height="${size.height}"` : ''}>` : ''}</div></a>`;
-    el.querySelector('p').innerText = post.record.text;
-    return el;
-  };
-  const freshPosts = Promise.all(Object.entries(bskyAccounts).map(([owner, handle]) =>
+  const baked = map.classList.contains('配置済み');
+  if (!baked) layoutMap(map);
+  center();
+  Promise.all([document.fonts.ready, headerReady, ...Object.entries(bskyAccounts).map(([owner, handle]) =>
     fetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${handle}&limit=10&filter=posts_no_replies`, { signal: AbortSignal.timeout(5000) })
       .then(res => res.json())
       .then(json => {
         const old = [...map.querySelectorAll(`.ツイート[data-つながり="${owner}"]`)];
         const latest = [
           ...old.filter(el => !el.querySelector('a[href^="https://bsky.app"]')),
-          ...json.feed.filter(f => !f.reason).map(({ post }) => bskyCard(owner, handle, post)),
+          ...json.feed.filter(f => !f.reason).map(({ post }) => {
+            const media = post.embed?.media ?? post.embed;
+            const [src, size] = [...(media?.images ?? []).map(img => [img.thumb, img.aspectRatio]), ...(media?.items ?? []).map(img => [img.thumbnail, img.aspectRatio]), ...(media?.thumbnail ? [[media.thumbnail, media.aspectRatio]] : [])][0] ?? [];
+            const time = Date.parse(post.record.createdAt);
+            const el = document.createElement('div');
+            el.className = '地図のノード 地図のカード ツイート';
+            el.dataset.つながり = owner;
+            el.dataset.時刻 = time;
+            el.innerHTML = `<a href="https://bsky.app/profile/${handle}/post/${post.uri.split('/').pop()}"><div class="ツイートの見出し 小さい文字"><span>@${handle}</span><span>${new Date(time).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: '2-digit', day: '2-digit' })}</span></div><div class="ツイートの本文"><p></p>${src ? `<img alt="" src="${src}"${size ? ` width="${size.width}" height="${size.height}"` : ''}>` : ''}</div></a>`;
+            el.querySelector('p').innerText = post.record.text;
+            return el;
+          }),
         ].sort((a, b) => b.dataset.時刻 - a.dataset.時刻).slice(0, tweetCount);
-        const linkOf = el => el.querySelector('a').href;
-        if (latest.map(linkOf).join() === old.map(linkOf).join()) return;
+        const [now, before] = [latest, old].map(list => list.map(el => el.querySelector('a').href).join());
+        if (now === before) return;
         old.forEach(el => el.remove());
         latest.forEach((el, i) => {
           el.dataset.ノード = `tweet-${owner}-${i}`;
           map.append(el);
         });
       })
-      .catch(() => {})));
-  const baked = map.classList.contains('配置済み');
-  if (!baked) layoutMap(map);
-  center();
-  Promise.all([document.fonts.ready, headerReady, freshPosts]).then(() => {
-    if (!baked || stale() || location.search.includes('record')) layoutMap(map);
+      .catch(() => {}))]).then(() => {
+    const stale = [...map.querySelectorAll('.地図のノード')].some(el => {
+      const [w, h] = (el.dataset.寸法 ?? '').split(' ').map(Number);
+      return !w || Math.abs(el.offsetWidth - w) > 2 || Math.abs(el.offsetHeight - h) > 2;
+    });
+    if (!baked || stale || location.search.includes('record')) layoutMap(map);
     requestAnimationFrame(center);
   });
   addEventListener('load', () => requestAnimationFrame(center));
@@ -308,7 +341,7 @@ if (mapBox) {
 
   mapBox.addEventListener('pointerover', e => {
     const id = e.target.closest('.地図のカード:not(.独り言), .リンクのノード')?.dataset.ノード;
-    mapBox.querySelectorAll('.地図の線 path').forEach(p => {
+    mapBox.querySelectorAll('.地図の線 > path').forEach(p => {
       p.classList.toggle('光る', p.dataset.ノード === id);
       if (p.dataset.ノード === id) p.parentNode.append(p);
     });

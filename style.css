@@ -573,12 +573,12 @@ a[href].ブログ {
     pointer-events: none;
 }
 
-.地図の線 path {
+.地図の線 > path {
     fill: none;
     stroke: var(--白);
 }
 
-.地図の線 path.光る {
+.地図の線 > path.光る {
     fill: var(--背景色);
     filter: url(#光);
 }
