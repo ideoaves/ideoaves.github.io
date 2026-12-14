@@ -272,6 +272,8 @@ async function bskyPosts(handle) {
 
 let tweetNodes = "";
 let tweetsAt = 0;
+let tweetFeeds = {};
+let tweetChanged = false;
 async function fetchTweets() {
     if (Date.now() - tweetsAt < TWEET_TTL) return;
     tweetsAt = Date.now();
@@ -280,14 +282,18 @@ async function fetchTweets() {
         owners.map(async (owner) => {
             const user = TWEET_ACCOUNTS[owner];
             const [xml, sky] = await Promise.all([user ? nitterFeed(user) : "", bskyPosts(BSKY_ACCOUNTS[owner])]);
-            return [owner, [...parseTweets(xml, user), ...sky].sort((a, b) => b.time - a.time).slice(0, TWEET_COUNT)];
+            const posts = [...parseTweets(xml, user), ...sky].sort((a, b) => b.time - a.time).slice(0, TWEET_COUNT);
+            return [owner, posts.length ? posts : (tweetFeeds[owner] ?? [])];
         }),
     );
+    const linksOf = (list) => JSON.stringify(list.map(([owner, posts]) => [owner, posts.map((t) => t.link)]));
+    if (Object.keys(tweetFeeds).length && linksOf(feeds) !== linksOf(Object.entries(tweetFeeds))) tweetChanged = true;
+    tweetFeeds = Object.fromEntries(feeds);
     tweetNodes = feeds
         .flatMap(([owner, posts]) =>
             posts.map(
                 (t, i) =>
-                    `<div class="地図のノード 地図のカード ツイート" data-ノード="tweet-${owner}-${i}" data-つながり="${owner}"><a href="${t.link}"><div class="ツイートの見出し 小さい文字"><span>@${t.user}</span><span>${new Date(t.time).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", month: "2-digit", day: "2-digit" })}</span></div><div class="ツイートの本文">${t.html.replace(/(<img[^>]*>)([\s\S]*)/, (_, first, rest) => first + rest.replace(/<img[^>]*>/g, ""))}</div></a></div>`,
+                    `<div class="地図のノード 地図のカード ツイート" data-ノード="tweet-${owner}-${i}" data-つながり="${owner}" data-時刻="${t.time}"><a href="${t.link}"><div class="ツイートの見出し 小さい文字"><span>@${t.user}</span><span>${new Date(t.time).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", month: "2-digit", day: "2-digit" })}</span></div><div class="ツイートの本文">${t.html.replace(/(<img[^>]*>)([\s\S]*)/, (_, first, rest) => first + rest.replace(/<img[^>]*>/g, ""))}</div></a></div>`,
             ),
         )
         .join("\n\n\n");
@@ -363,6 +369,11 @@ function bakeLayout() {
                 });
             writeText(INDEX_PATH, html);
             console.log("配置を焼き込み");
+            if (!tweetChanged) return;
+            tweetChanged = false;
+            execFile("git", ["commit", "-m", "tweet", "index.html"], { cwd: ROOT }, (commitError) =>
+                commitError ? console.log("tweetのcommitに失敗") : execFile("git", ["push"], { cwd: ROOT }, (pushError) => console.log(pushError ? "tweetのpushに失敗" : "tweetをpush")),
+            );
         });
     });
 }
@@ -574,6 +585,7 @@ function watch() {
             if (name && watchExt.test(name)) rebuild();
         });
     }
+    setInterval(rebuild, TWEET_TTL);
     console.log("更新中");
 }
 

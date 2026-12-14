@@ -12,6 +12,8 @@ const cardMaxWidth = 380;
 const cardFill = 0.8;
 const tweetMaxWidth = 200;
 const startTop = 40;
+const bskyAccounts = { yimiru: 'ph-wa-yimiru.bsky.social' };
+const tweetCount = 2;
 
 const headerSlot = document.querySelector('.ヘッダーの置き場');
 if (headerSlot) headerSlot.append(document.getElementById("ヘッダー"));
@@ -262,10 +264,40 @@ if (mapBox) {
     };
     hold(30);
   };
+  const bskyCard = (owner, handle, post) => {
+    const media = post.embed?.media ?? post.embed;
+    const [src, size] = [...(media?.images ?? []).map(img => [img.thumb, img.aspectRatio]), ...(media?.items ?? []).map(img => [img.thumbnail, img.aspectRatio]), ...(media?.thumbnail ? [[media.thumbnail, media.aspectRatio]] : [])][0] ?? [];
+    const time = Date.parse(post.record.createdAt);
+    const el = document.createElement('div');
+    el.className = '地図のノード 地図のカード ツイート';
+    el.dataset.つながり = owner;
+    el.dataset.時刻 = time;
+    el.innerHTML = `<a href="https://bsky.app/profile/${handle}/post/${post.uri.split('/').pop()}"><div class="ツイートの見出し 小さい文字"><span>@${handle}</span><span>${new Date(time).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: '2-digit', day: '2-digit' })}</span></div><div class="ツイートの本文"><p></p>${src ? `<img alt="" src="${src}"${size ? ` width="${size.width}" height="${size.height}"` : ''}>` : ''}</div></a>`;
+    el.querySelector('p').innerText = post.record.text;
+    return el;
+  };
+  const freshPosts = Promise.all(Object.entries(bskyAccounts).map(([owner, handle]) =>
+    fetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${handle}&limit=10&filter=posts_no_replies`, { signal: AbortSignal.timeout(5000) })
+      .then(res => res.json())
+      .then(json => {
+        const old = [...map.querySelectorAll(`.ツイート[data-つながり="${owner}"]`)];
+        const latest = [
+          ...old.filter(el => !el.querySelector('a[href^="https://bsky.app"]')),
+          ...json.feed.filter(f => !f.reason).map(({ post }) => bskyCard(owner, handle, post)),
+        ].sort((a, b) => b.dataset.時刻 - a.dataset.時刻).slice(0, tweetCount);
+        const linkOf = el => el.querySelector('a').href;
+        if (latest.map(linkOf).join() === old.map(linkOf).join()) return;
+        old.forEach(el => el.remove());
+        latest.forEach((el, i) => {
+          el.dataset.ノード = `tweet-${owner}-${i}`;
+          map.append(el);
+        });
+      })
+      .catch(() => {})));
   const baked = map.classList.contains('配置済み');
   if (!baked) layoutMap(map);
   center();
-  Promise.all([document.fonts.ready, headerReady]).then(() => {
+  Promise.all([document.fonts.ready, headerReady, freshPosts]).then(() => {
     if (!baked || stale() || location.search.includes('record')) layoutMap(map);
     requestAnimationFrame(center);
   });
