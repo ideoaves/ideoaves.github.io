@@ -340,7 +340,7 @@ if (mapBox) {
   mapBox.addEventListener('touchstart', () => touched = true, { passive: true });
 
   mapBox.addEventListener('pointerover', e => {
-    const id = e.target.closest('.地図のカード:not(.独り言), .リンクのノード')?.dataset.ノード;
+    const id = e.target.closest('.地図のカード, .リンクのノード')?.dataset.ノード;
     mapBox.querySelectorAll('.地図の線 > path').forEach(p => {
       p.classList.toggle('光る', p.dataset.ノード === id);
       if (p.dataset.ノード === id) p.parentNode.append(p);

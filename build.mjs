@@ -214,11 +214,11 @@ function readPosts() {
 
 function microblogNodes() {
     return readPosts()
-        .reverse()
         .map(
             (post, i) =>
-                `<div class="地図のノード 地図のカード 独り言" data-ノード="独り言-${i}" data-つながり="はづくの独り言"><div class="独り言の本文">${post}</div></div>`,
+                `<div class="地図のノード 地図のカード 独り言" data-ノード="独り言-${i}" data-つながり="はづくの独り言"><a href="はづくの独り言.html#独り言-${i}"><div class="独り言の本文">${post.replace(/<\/?a\b[^>]*>/g, "")}</div></a></div>`,
         )
+        .reverse()
         .join("\n\n\n");
 }
 
@@ -553,7 +553,7 @@ export function build() {
         const posts = readPosts();
         writeText(
             path.join(ROOT, "はづくの独り言.html"),
-            renderPage(`<h1>はづくの独り言</h1>\n${posts.join("\n<hr>\n")}`, { ...meta, title: "はづくの独り言", rss: false }),
+            renderPage(`<h1>はづくの独り言</h1>\n${posts.map((post, i) => `<div id="独り言-${i}">\n${post}\n</div>`).join("\n<hr>\n")}`, { ...meta, title: "はづくの独り言", rss: false }),
         );
     }
 
