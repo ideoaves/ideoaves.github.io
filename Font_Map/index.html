@@ -82,7 +82,8 @@
     <h1>Font Map</h1>
     <p>グリフの類似度でプロットするサイトです。詳細は<a href="/blog/2026-10-28.html">こちら</a></p>
     プレビュー: <input type="text" id="見本文字">
-    <input type="range" id="文字サイズ" min="20" max="50" step="1"><br>
+    <input type="range" id="文字サイズ" min="20" max="50" step="1">
+    <button id="配置切替">plot</button><br>
     <button id="更新">更新</button>
     <span id="状態"></span>
   </div>
@@ -111,6 +112,11 @@
     const UMAP_NEIGHBORS = 15;
     const UMAP_MIN_DIST = 0.08;
     const UMAP_REPULSION = 0.3;
+    const ANCHOR_STRENGTH = 0.25;
+    const MORPH_MS = 800;
+    const COLOR_LIGHTNESS = 0.5;
+    const ODD_STRENGTH = 4;
+    const COLORS = { gothic: [0.19, 0.09], odd: [-0.15, 0.12], mincho: [-0.02, -0.24] };
     const STEPS_PER_FRAME = 5;
     const FILE_BATCH = 4;
     const NEIGHBOR_COUNT = 15;
@@ -128,7 +134,9 @@
     const fonts = [];
     const vectors = [];
     const view = { scale: 1, ox: 0, oy: 0 };
-    let hover = -1, selected = -1, neighbors = [], umapRun = 0;
+    const mapHalf = Math.min(canvas.clientWidth, canvas.clientHeight) * 0.45;
+    view.ox = Math.max(0, Math.min($('操作盤').getBoundingClientRect().right + mapHalf, canvas.clientWidth - mapHalf) - canvas.clientWidth / 2);
+    let hover = -1, selected = -1, neighbors = [], umapRun = 0, layout = [], morphRun = 0, gridMode = true;
     $('文字サイズ').value = localStorage.getItem('samplePx') || SAMPLE_PX;
     let thumbH = $('文字サイズ').value / 0.7;
 
@@ -365,6 +373,7 @@
       if (!sample) return raws.map(() => []);
       const charLabels = groups.flatMap(g => sample[g].map(() => g));
       const block = charLabels.length;
+      featureLabels = charLabels;
       const labels = [].concat(...Array.from({ length: charCount }, () => charLabels));
       const present = (r, j) => r && r[Math.floor(j / block)];
       const rows = raws.map(r => [].concat(...Array.from({ length: charCount }, (_, c) => r && r[c] ? groups.flatMap(g => r[c][g]) : charLabels.map(() => NaN))));
@@ -378,7 +387,7 @@
       return raws.map((r, i) => rows[i].map((v, j) => !present(r, j) ? NaN : Number.isFinite(v) ? (v - scale[j][0]) * scale[j][1] : 0));
     }
 
-    let unitRanges = [];
+    let unitRanges = [], featureLabels = [];
 
     function maskedDistance(a, b) {
       const FAR = 100;
@@ -400,7 +409,7 @@
       const c = new OffscreenCanvas(Math.max(height * 4, Math.ceil(probeCtx.measureText(text).width + height * 0.4)), height * 2);
       if (!f.face) return c;
       const x = c.getContext('2d');
-      x.fillStyle = '#000';
+      x.fillStyle = f.color || '#000';
       x.font = probeCtx.font;
       x.textAlign = 'center';
       x.textBaseline = 'middle';
@@ -474,6 +483,101 @@
       }
     }
 
+    function seededRandom() {
+      let seed = 1;
+      return () => {
+        seed = seed + 0x6D2B79F5 | 0;
+        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function arrange() {
+      const WINDOW = 8;
+      const MAX_SETTLE = 64;
+      const shown = fonts.map((_, i) => i).filter(i => fonts[i].visible);
+      if (!layout.length || !shown.length) return;
+      const moves = gridMode ? [] : shown.map(i => [fonts[i], fonts[i].x, fonts[i].y, ...layout[i]]);
+      if (gridMode) {
+        const cols = Math.ceil(Math.sqrt(shown.length)), rows = Math.ceil(shown.length / cols);
+        const [minX, maxX] = bounds(shown.map(i => layout[i][0])), [minY, maxY] = bounds(shown.map(i => layout[i][1]));
+        const points = shown.map(i => [(layout[i][0] - minX) / (maxX - minX || 1) * (cols - 1), (layout[i][1] - minY) / (maxY - minY || 1) * (rows - 1)]);
+        const random = seededRandom();
+        const owner = Array.from({ length: cols * rows }, (_, i) => i < points.length ? i : -1);
+        for (let i = owner.length - 1; i > 0; i--) {
+          const j = random() * (i + 1) | 0;
+          [owner[i], owner[j]] = [owner[j], owner[i]];
+        }
+        const cost = (point, cell) => (points[point][0] - cell % cols) ** 2 + (points[point][1] - (cell / cols | 0)) ** 2;
+        const solveWindow = cells => {
+          const members = cells.map(c => owner[c]).filter(o => o >= 0), m = cells.length;
+          if (!members.length) return 0;
+          const u = new Float64Array(members.length + 1), v = new Float64Array(m + 1);
+          const match = new Int32Array(m + 1), way = new Int32Array(m + 1);
+          members.forEach((_, i) => {
+            const reach = new Float64Array(m + 1).fill(Infinity), used = new Uint8Array(m + 1);
+            const grow = from => {
+              used[from] = 1;
+              const row = match[from];
+              let delta = Infinity, next = 0;
+              for (let j = 1; j <= m; j++) {
+                if (used[j]) continue;
+                const reduced = cost(members[row - 1], cells[j - 1]) - u[row] - v[j];
+                if (reduced < reach[j]) { reach[j] = reduced; way[j] = from; }
+                if (reach[j] < delta) { delta = reach[j]; next = j; }
+              }
+              for (let j = 0; j <= m; j++) {
+                if (used[j]) { u[match[j]] += delta; v[j] -= delta; }
+                else reach[j] -= delta;
+              }
+              return match[next] ? grow(next) : next;
+            };
+            const flip = j => {
+              if (!j) return;
+              match[j] = match[way[j]];
+              flip(way[j]);
+            };
+            match[0] = i + 1;
+            flip(grow(0));
+          });
+          const total = owners => cells.reduce((sum, c, j) => owners[j] < 0 ? sum : sum + cost(owners[j], c), 0);
+          const solved = cells.map((_, j) => match[j + 1] ? members[match[j + 1] - 1] : -1);
+          if (total(solved) > total(cells.map(c => owner[c])) - 1e-9) return 0;
+          cells.forEach((c, j) => { owner[c] = solved[j]; });
+          return 1;
+        };
+        const groups = (size, stride, offset) => Array.from({ length: stride }, (_, r) =>
+          Array.from({ length: Math.ceil((size / stride + offset) / WINDOW) }, (_, w) =>
+            Array.from({ length: WINDOW }, (_, k) => r + (w * WINDOW + k - offset) * stride).filter(c => c >= 0 && c < size)
+          )).flat().filter(g => g.length);
+        const round = (sx, sy) => [[0, 0], [0, WINDOW / 2], [WINDOW / 2, 0], [WINDOW / 2, WINDOW / 2]].reduce((moved, [ox, oy]) =>
+          moved + groups(rows, sy, oy).reduce((n, ys) =>
+            n + groups(cols, sx, ox).reduce((k, xs) => k + solveWindow(ys.flatMap(y => xs.map(x => y * cols + x))), 0), 0), 0);
+        const settle = left => { if (left && round(1, 1)) settle(left - 1); };
+        const descend = (sx, sy) => {
+          if (sx === 1 && sy === 1) return settle(MAX_SETTLE);
+          round(sx, sy);
+          descend(Math.max(1, sx / Math.SQRT2 | 0), Math.max(1, sy / Math.SQRT2 | 0));
+        };
+        descend(Math.ceil(cols / WINDOW), Math.ceil(rows / WINDOW));
+        owner.forEach((o, c) => {
+          if (o < 0) return;
+          const f = fonts[shown[o]];
+          moves.push([f, f.x, f.y, (c % cols - (cols - 1) / 2) * 2 / cols, ((c / cols | 0) - (rows - 1) / 2) * 2 / cols]);
+        });
+      }
+      const run = ++morphRun, begin = performance.now();
+      const morph = now => {
+        if (run !== morphRun) return;
+        const t = Math.min(1, Math.max(0, now - begin) / MORPH_MS), k = t * t * (3 - 2 * t);
+        moves.forEach(([f, x0, y0, x1, y1]) => { f.x = x0 + (x1 - x0) * k; f.y = y0 + (y1 - y0) * k; });
+        draw();
+        if (t < 1) requestAnimationFrame(morph);
+      };
+      morph(begin);
+    }
+
     let faceSeq = 0;
 
     async function buildMap(items) {
@@ -482,6 +586,8 @@
       fonts.forEach(f => { if (!kept.has(f.info.postScriptName) && f.face) document.fonts.delete(f.face); });
       fonts.length = 0;
       vectors.length = 0;
+      layout = [];
+      morphRun++;
       selected = -1;
       for (const it of items) {
         const old = previous.get(it.info.postScriptName);
@@ -510,21 +616,98 @@
         const values = [].concat(...perSet.map(rows => rows[i]));
         vectors.push(values.map(v => Number.isNaN(v) ? 0 : v).concat(unitRanges.map(([start, end]) => end > start && !Number.isNaN(values[start]) ? 1 : 0)));
       });
+      const total = unitRanges[unitRanges.length - 1][1];
+      const rank = groups => {
+        const picks = featureLabels.flatMap((g, k) => groups.includes(g) ? [k] : []);
+        const scores = vectors.map(v => {
+          const present = unitRanges.filter((_, u) => v[total + u]);
+          return present.reduce((sum, [start]) => picks.reduce((p, k) => p + v[start + k], sum), 0) / (present.length || 1);
+        });
+        const order = scores.map((_, i) => i).sort((p, q) => scores[p] - scores[q]), ranks = [];
+        order.forEach((i, n) => { ranks[i] = n / (fonts.length - 1); });
+        return ranks;
+      };
+      const contrast = rank(['contrast']), oddness = rank(['typical', 'complexity', 'corner']);
+      fonts.forEach((f, i) => {
+        const mix = { gothic: (1 - contrast[i]) ** 2, odd: ODD_STRENGTH * oddness[i] ** 4, mincho: contrast[i] ** 2 };
+        const sum = mix.gothic + mix.odd + mix.mincho;
+        const [a, b] = [0, 1].map(k => Object.keys(COLORS).reduce((p, g) => p + COLORS[g][k] * mix[g] / sum, 0));
+        f.color = `oklab(${COLOR_LIGHTNESS} ${a} ${b})`;
+        f.thumb = makeThumb(f);
+      });
+
       const run = ++umapRun;
-      const umap = new (window.UMAP.UMAP || window.UMAP)({ nComponents: 2, nNeighbors: Math.min(UMAP_NEIGHBORS, fonts.length - 1), minDist: UMAP_MIN_DIST, repulsionStrength: UMAP_REPULSION, distanceFn: maskedDistance });
+      const umap = new (window.UMAP.UMAP || window.UMAP)({ nComponents: 2, nNeighbors: Math.min(UMAP_NEIGHBORS, fonts.length - 1), minDist: UMAP_MIN_DIST, repulsionStrength: UMAP_REPULSION, distanceFn: maskedDistance, random: seededRandom() });
       const epochs = umap.initializeFit(vectors);
+
+      const PCA_ITERATIONS = 60;
+      const ANCHOR_RANGE = 2;
+      const OUTLIER_CUT = 0.02;
+      const dot = (a, b) => {
+        let sum = 0;
+        for (let k = 0; k < total; k++) sum += a[k] * b[k];
+        return sum;
+      };
+      const axes = [];
+      for (let n = 0; n < 2; n++) {
+        let axis = Float64Array.from({ length: total }, (_, k) => Math.cos(k * (n + 1)));
+        for (let t = 0; t < PCA_ITERATIONS; t++) {
+          const next = new Float64Array(total);
+          vectors.forEach(v => {
+            const p = dot(v, axis);
+            for (let k = 0; k < total; k++) next[k] += p * v[k];
+          });
+          axes.forEach(a => {
+            const p = dot(next, a);
+            for (let k = 0; k < total; k++) next[k] -= p * a[k];
+          });
+          const length = Math.sqrt(dot(next, next)) || 1;
+          axis = next.map(x => x / length);
+        }
+        axes.push(axis);
+      }
+
+      const compass = vectors.map(v => ['contrast', 'weight'].map(g =>
+        unitRanges.reduce((sum, [start, end]) => end > start ? sum + v[start + featureLabels.indexOf(g)] : sum, 0)));
+      const orient = points => {
+        const [best] = [1, -1].map(flip => {
+          let c = 0, s = 0;
+          points.forEach(([x, y], i) => {
+            c += x * flip * compass[i][0] + y * compass[i][1];
+            s += x * flip * compass[i][1] - y * compass[i][0];
+          });
+          return { flip, c, s, length: Math.hypot(c, s) || 1 };
+        }).sort((p, q) => q.length - p.length);
+        const turned = points.map(([x, y]) => [(best.c * x * best.flip - best.s * y) / best.length, (best.s * x * best.flip + best.c * y) / best.length]);
+        const [minX, maxX] = bounds(turned.map(p => p[0])), [minY, maxY] = bounds(turned.map(p => p[1]));
+        const half = Math.max(maxX - minX, maxY - minY) / 2 || 1;
+        return turned.map(([x, y]) => [(x - (minX + maxX) / 2) / half, (y - (minY + maxY) / 2) / half]);
+      };
+      const projected = vectors.map(v => axes.map(a => dot(v, a)));
+      const limits = axes.map((_, k) => {
+        const sorted = projected.map(p => p[k]).sort((p, q) => p - q);
+        return [sorted[sorted.length * OUTLIER_CUT | 0], sorted[sorted.length * (1 - OUTLIER_CUT) | 0]];
+      });
+      const anchors = orient(projected.map(p => p.map((x, k) => Math.min(limits[k][1], Math.max(limits[k][0], x))))).map(p => p.map(x => x * ANCHOR_RANGE));
+      const embedding = umap.getEmbedding();
+      const pullToAnchor = pull => embedding.forEach((p, i) => {
+        p[0] += pull * (anchors[i][0] - p[0]);
+        p[1] += pull * (anchors[i][1] - p[1]);
+      });
+      pullToAnchor(1);
+
       const tick = n => {
         if (run !== umapRun) return;
-        for (let k = 0; k < STEPS_PER_FRAME && n < epochs; k++, n++) umap.step();
-        const emb = umap.getEmbedding();
-        const [minX, maxX] = bounds(emb.map(p => p[0])), [minY, maxY] = bounds(emb.map(p => p[1]));
-        const half = Math.max(maxX - minX, maxY - minY) / 2 || 1;
-        emb.forEach((p, i) => {
-          fonts[i].x = (p[0] - (minX + maxX) / 2) / half;
-          fonts[i].y = (p[1] - (minY + maxY) / 2) / half;
-        });
+        for (let k = 0; k < STEPS_PER_FRAME && n < epochs; k++, n++) {
+          umap.step();
+          pullToAnchor(ANCHOR_STRENGTH * (1 - n / epochs));
+        }
+        const points = orient(embedding);
+        points.forEach(([x, y], i) => { fonts[i].x = x; fonts[i].y = y; });
         draw();
-        if (n < epochs) requestAnimationFrame(() => tick(n));
+        if (n < epochs) return requestAnimationFrame(() => tick(n));
+        layout = points;
+        arrange();
       };
       tick(0);
     }
@@ -649,6 +832,7 @@
     $('見本文字').addEventListener('change', () => {
       fonts.forEach(f => { f.thumb = makeThumb(f); });
       updateVisibility();
+      arrange();
     });
     $('文字サイズ').addEventListener('input', () => {
       thumbH = $('文字サイズ').value / 0.7;
@@ -658,6 +842,11 @@
       localStorage.setItem('samplePx', $('文字サイズ').value);
       fonts.forEach(f => { f.thumb = makeThumb(f); });
       draw();
+    });
+    $('配置切替').addEventListener('click', () => {
+      gridMode = !gridMode;
+      $('配置切替').textContent = gridMode ? 'plot' : 'grid';
+      arrange();
     });
     $('更新').addEventListener('click', () => refresh(true));
     addEventListener('resize', draw);
