@@ -623,8 +623,13 @@ a[href].ブログ {
     overflow: hidden;
 }
 
-.独り言の本文 p {
+.独り言の本文 p,
+.独り言 h1 {
     margin: 0;
+}
+
+.独り言の記事 .関連記事 {
+    margin-bottom: 50px;
 }
 
 .地図のカード.ツイート {

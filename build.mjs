@@ -14,7 +14,6 @@ const GITIGNORE_PATH = path.join(ROOT, ".gitignore");
 
 const INDEX_PATH = path.join(ROOT, "index.html");
 const CHROME_PATH = "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const MICROBLOG_PATH = path.join(ROOT, "はづくの独り言.md");
 const BIG_CARDS = ["1枚絵MV史の試論", "25年 日記", "26年前期 日記", "26年後期 日記", "Cosmic Standard font", "Omniverse Lifegame"];
 const TWEET_ACCOUNTS = { hazuqu: "hazuqu", sian: "olime_sian", yimiru: "Ph_wa_Yimiru" };
 const BSKY_ACCOUNTS = { yimiru: "ph-wa-yimiru.bsky.social" };
@@ -202,23 +201,50 @@ function readWorks() {
         });
 }
 
-function readPosts() {
-    if (!fs.existsSync(MICROBLOG_PATH)) return [];
-    const [, content] = readFrontMatter(readText(MICROBLOG_PATH));
-    return content
-        .split(/^---$/m)
-        .map((post) => post.trim())
-        .filter(Boolean)
-        .map((post) => txt2html("mokuzi=0\n" + post, false).bodyHtml);
+function readNotes() {
+    return fs
+        .readdirSync(ROOT)
+        .filter((name) => name.endsWith(".md") && !UNTITLED.test(name))
+        .map((name) => [name.slice(0, -3), ...readFrontMatter(readText(path.join(ROOT, name)))])
+        .filter(([, meta, content]) => meta.id && !meta.hide && content.trim())
+        .map(([title, meta, content]) => ({
+            title,
+            meta,
+            node: title.replace(/[\s"&<>]+/g, "-"),
+            page: `${encodeURIComponent(title)}.html`,
+            posts: content
+                .split(/^---$/m)
+                .map((post) => post.trim())
+                .filter(Boolean)
+                .map((post, i, all) => {
+                    const { bodyHtml, links, urls } = txt2html("mokuzi=0\n" + post, false);
+                    const single = all.length === 1;
+                    return {
+                        bodyHtml: bodyHtml.replaceAll('src="blog_img/', 'src="blog/blog_img/'),
+                        links,
+                        urls,
+                        hash: single ? "" : `#独り言-${i}`,
+                        title: single ? title : `${title}#${i}`,
+                        label: single ? title : summarize(bodyHtml, 20) || title,
+                    };
+                }),
+        }))
+        .filter((note) => note.posts.length);
 }
 
-function microblogNodes() {
-    return readPosts()
-        .map(
-            (post, i) =>
-                `<div class="地図のノード 地図のカード 独り言" data-ノード="独り言-${i}" data-つながり="はづくの独り言"><a href="はづくの独り言.html#独り言-${i}"><div class="独り言の本文">${post.replace(/<\/?a\b[^>]*>/g, "")}</div></a></div>`,
-        )
-        .reverse()
+function noteNodes(notes) {
+    const card = (note, post, attrs, heading = "") =>
+        `<div class="地図のノード 地図のカード 独り言" ${attrs}><a href="${note.page}${post.hash}">${heading}<div class="独り言の本文">${post.bodyHtml.replace(/<\/?a\b[^>]*>/g, "")}</div></a></div>`;
+    return notes
+        .flatMap((note) => {
+            const attrs = `id="${note.node}" data-ノード="${note.node}" data-つながり="${escapeAttr(note.meta.id)}"`;
+            const heading = `<h1>${escapeAttr(note.title)}</h1>`;
+            if (note.posts.length === 1) return [card(note, note.posts[0], attrs, heading)];
+            return [
+                `<div class="地図のノード" ${attrs} style="--幅:250px"><a href="${note.page}">${heading}</a></div>`,
+                ...note.posts.map((post, i) => card(note, post, `data-ノード="${note.node}-${i}" data-つながり="${note.node}"`)).reverse(),
+            ];
+        })
         .join("\n\n\n");
 }
 
@@ -300,7 +326,7 @@ async function fetchTweets() {
     console.log(`ツイート取得：${feeds.map(([owner, posts]) => `${owner} ${posts.length}件`).join("、")}`);
 }
 
-function writeIndex(articlesSorted) {
+function writeIndex(articlesSorted, notes) {
     const card = (id, html, owners, title) =>
         `<div class="地図のノード 地図のカード${BIG_CARDS.includes(title) ? " 大きいカード" : ""}" data-ノード="${id}" data-つながり="${owners.filter(Boolean).join(" ")}">${html}</div>`;
     const cards = [
@@ -315,7 +341,7 @@ function writeIndex(articlesSorted) {
 ${template("main_nodes.html").trimEnd()}
 
 
-${microblogNodes()}
+${noteNodes(notes)}
 
 
 ${tweetNodes}
@@ -451,21 +477,27 @@ export function build() {
     }
 
     // link.htmlのhrefを作る
-    const titleToFile = new Map(Object.values(list).map((b) => [b.title, b.filename]));
-    function nodeAnchor(node) {
+    const notes = readNotes();
+    const noteList = Object.fromEntries(
+        notes
+            .flatMap((note) => [
+                { filename: `../${note.page}`, title: note.title },
+                ...note.posts.map(({ hash, title, label, links, urls }) => ({ filename: `../${note.page}${hash}`, title, label, links, urls })),
+            ])
+            .map((entry) => [entry.title, entry]),
+    );
+    const titleToFile = new Map([...Object.values(noteList), ...Object.values(list)].map((b) => [b.title, b.filename]));
+    function nodeAnchor(node, base) {
         const file = titleToFile.get(node);
-        const href = file
-            ? file.replace(/[%#?\s]/g, (c) => encodeURIComponent(c))
-            : `link.html?t=${encodeURIComponent(node)}`;
+        const href = base + (file ?? `link.html?t=${encodeURIComponent(node)}`);
         return `<a class="${file ? "記事リンク" : "記事リンク 空リンク"}" href="${escapeAttr(href)}">`;
     }
+    const resolveLinks = (html, base = "") =>
+        html.replace(/<a class="記事リンク" data-記事="([^"]*)">/g, (whole, node) => nodeAnchor(node.replaceAll("&amp;", "&"), base));
 
     // 記事ページ
     for (const a of articles) {
-        const bodyHtml = a.parsed.bodyHtml.replace(
-            /<a class="記事リンク" data-記事="([^"]*)">/g,
-            (whole, node) => nodeAnchor(node.replaceAll("&amp;", "&")),
-        );
+        const bodyHtml = resolveLinks(a.parsed.bodyHtml);
         const cover = coverImage(a.parsed.images);
         const inner = fillSlot(
             fillSlot(
@@ -503,7 +535,7 @@ export function build() {
     const sorted = Object.values(list).filter((b) => !b.private).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     const todayJST = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const cards = sorted.map((b) => makeCard(b)).join("\n");
-    writeIndex(sorted);
+    writeIndex(sorted, notes);
     writeText(
         path.join(BLOG_DIR, "index.html"),
         renderPage(fillSlot(template("ブログ.html#ブログの一覧").trimEnd(), "<記事カード>", cards), {
@@ -528,7 +560,7 @@ export function build() {
     rss = fillSlot(rss, "<最終更新>", feed.length ? rfc822(feed[0].date) : "");
     writeText(path.join(BLOG_DIR, "rss.xml"), rss);
 
-    writeText(JSON_PATH, JSON.stringify(list, null, 4) + "\n");
+    writeText(JSON_PATH, JSON.stringify({ ...noteList, ...list }, null, 4) + "\n");
 
     // hideの記事とそこでしか使わない画像はHTMLは作り、gitには載せない
     const MARK = "# hide記事";
@@ -548,12 +580,14 @@ export function build() {
     const kept = readText(GITIGNORE_PATH).split(MARK)[0].replace(/\s+$/, "");
     writeText(GITIGNORE_PATH, drafts.length ? `${kept}\n\n${MARK}\n${drafts.join("\n")}\n` : `${kept}\n`);
 
-    if (fs.existsSync(MICROBLOG_PATH)) {
-        const [meta] = readFrontMatter(readText(MICROBLOG_PATH));
-        const posts = readPosts();
+    for (const note of notes) {
+        const posts = note.posts.map(
+            (post) =>
+                `<div class="独り言の記事"${post.hash ? ` id="${post.hash.slice(1)}"` : ""}>\n${resolveLinks(post.bodyHtml, "blog/")}\n<div class="関連記事" data-記事="${escapeAttr(post.title)}" hidden></div>\n</div>`,
+        );
         writeText(
-            path.join(ROOT, "はづくの独り言.html"),
-            renderPage(`<h1>はづくの独り言</h1>\n${posts.map((post, i) => `<div id="独り言-${i}">\n${post}\n</div>`).join("\n<hr>\n")}`, { ...meta, title: "はづくの独り言", rss: false }),
+            path.join(ROOT, `${note.title}.html`),
+            renderPage(`<h1>${escapeAttr(note.title)}</h1>\n${posts.join("\n<hr>\n")}`, { ...note.meta, title: note.title, rss: false }),
         );
     }
 

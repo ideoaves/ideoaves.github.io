@@ -230,12 +230,14 @@ if (linkTitle) {
 function articleLink(title, file) {
   const a = document.createElement('a');
   a.className = file ? '記事リンク' : '記事リンク 空リンク';
-  a.href = file ? file.replace(/[%#?\s]/g, c => encodeURIComponent(c)) : `link.html?t=${encodeURIComponent(title)}`;
+  a.href = `/blog/${file ?? `link.html?t=${encodeURIComponent(title)}`}`;
   a.textContent = title;
   return a;
 }
 
-if (relatedBox) {
+const bloglist = relatedBox && fetch('/blog/bloglist.json').then(res => res.json());
+
+document.querySelectorAll('.関連記事').forEach(relatedBox => {
   const rowsOf = (items, width, row = [], used = 0) => {
     const [item, ...rest] = items;
     if (!item) return [row];
@@ -306,12 +308,12 @@ if (relatedBox) {
     svg.innerHTML = `${glowDefs}<g stroke-width="${threadWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="${threadOpacity}">${molds}</g>` + cells.join('');
   };
 
-  fetch('/blog/bloglist.json').then(res => res.json()).then(list => {
+  bloglist.then(list => {
     const entries = Object.values(list).filter(b => !b.private);
     const node = relatedBox.dataset.記事;
     const byTitle = new Map(entries.map(b => [b.title, b]));
     const byFile = new Map(entries.map(b => [b.filename, b.title]));
-    const linksOf = b => [...(b?.links ?? []), ...(b?.urls ?? []).map(url => byFile.get(url)).filter(Boolean)];
+    const linksOf = b => [...(b?.links ?? []), ...(b?.urls ?? []).map(url => byFile.get(url.replace(/^(ideoaves\.github\.io)?\/?(blog\/)?/, ''))).filter(Boolean)];
     const outbound = new Set(linksOf(byTitle.get(node)));
     const urls = new Set(byTitle.get(node)?.urls ?? []);
     const inbound = new Set(entries.filter(b => linksOf(b).includes(node)).map(b => b.title));
@@ -327,7 +329,7 @@ if (relatedBox) {
       link.className = center ? '関連のセル 今のセル' : file ? '関連のセル' : '関連のセル 空のセル';
       link.innerHTML = '<span></span>';
       const label = link.querySelector('span');
-      label.textContent = title;
+      label.textContent = byTitle.get(title)?.label ?? title;
       relatedBox.append(link);
       const id = relatedBox.children.length;
       lightOnHover(relatedBox, link, id);
@@ -344,7 +346,7 @@ if (relatedBox) {
     const lower = sorted(inbound).filter(t => !outbound.has(t)).map(t => cell(t, true));
     onWidthChange(relatedBox, () => layoutCells([lower, middle, upper]));
   });
-}
+});
 
 const mentionBox = document.querySelector('.言及');
 if (mentionBox) {
