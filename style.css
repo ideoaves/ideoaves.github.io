@@ -868,7 +868,7 @@ iframe:has(+ .コメント文字),
     gap: 10px;
     margin-top: 20px;
     padding: 10px;
-    border-radius: var(--ra);
+    border-radius: 16px;
     outline: 1px solid var(--白);
 }
 

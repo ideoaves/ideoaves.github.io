@@ -405,9 +405,9 @@ export function txt2html(text, hasTitle = true) {
 export function renderArticleBody({ title, authorId, date = "", tocBlock, bodyHtml, notice = "" }) {
   const authorHtml =
     authorId || date
-      ? `<div class="記事の情報"><div class="作った人たち">${authorId ?? ""}</div><div class="ブログの投稿時間">${date}</div></div>\n`
+      ? `<div class="記事の情報"><div class="作った人たち p-author h-card">${authorId ?? ""}<a class="p-name u-url" href="https://ideoaves.github.io/" hidden>ideoaves</a><img class="u-photo" src="https://ideoaves.github.io/img/icon.png" alt="" loading="lazy" hidden></div><div class="ブログの投稿時間 dt-published">${date}</div></div>\n`
       : "";
-  return `${tocBlock}<h1>${title}</h1>\n${authorHtml}${notice}<div class="ブログ本文">\n${bodyHtml}\n</div>`;
+  return `${tocBlock}<h1 class="p-name">${title}</h1>\n${authorHtml}${notice}<div class="ブログ本文 e-content">\n${bodyHtml}\n</div>`;
 }
 
 export function renderPreview(text) {
