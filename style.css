@@ -786,52 +786,50 @@ iframe:has(+ .コメント文字),
 
 /* ここだけ関連記事の話 */
 .関連記事 {
-    margin-top: 50px;
-    padding: 10px;
     position: relative;
+    max-width: 700px;
+    margin: 0 auto 200px;
+    line-height: 1.6;
+
+    & .関連のセル {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        border: none;
+        color: var(--黒);
+        text-decoration: none;
+
+        & span {
+            position: absolute;
+            width: max-content;
+            translate: -50% -50%;
+            text-align: center;
+            text-wrap: balance;
+        }
+    }
+
+    & .今のセル {
+        font-weight: bold;
+    }
+
+    & .空のセル {
+        color: var(--ライトグレー);
+    }
+
+    & .地図の線 {
+        overflow: visible;
+
+        & g {
+            fill: var(--ライトグレー);
+            stroke: var(--ライトグレー);
+        }
+    }
 }
 
-.関連記事::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: -1;
-    border-radius: calc(var(--ra) - 5px);
-    border: 1px solid var(--黒);
-    mask: linear-gradient(to top, transparent calc(100% - 15px), var(--黒) 15px);
-}
-
-.関連記事 div {
-    margin-bottom: 10px;
-}
-
-.inリンク {
-    text-align: left;
-}
-
-.inリンク::after {
-    content: "→";
-    margin-left: 5px;
-}
-
-.outリンク {
-    text-align: right;
-}
-
-.outリンク::before {
-    content: "→";
-    margin-right: 5px;
-}
-
-.sameリンク {
-    text-align: center;
-}
-
-.関連記事 a[href] {
-    margin-right: 5px;
+@media (width >= 1120px) {
+    body:has(.目次) .関連記事 {
+        margin-left: 50px;
+    }
 }
 
 .空リンク[href] {
@@ -843,6 +841,10 @@ iframe:has(+ .コメント文字),
     display: flex;
     justify-content: flex-end;
     margin: 50px 0 200px 0;
+}
+
+.承認欲求:has(+ .関連記事) {
+    margin-bottom: 50px;
 }
 
 .承認欲求 div {
@@ -873,10 +875,6 @@ iframe:has(+ .コメント文字),
 
 .横に狭い分類>.ブログ本文 {
     order: 2;
-}
-
-.横に狭い分類>.関連記事 {
-    order: 3;
 }
 
 @media screen and (min-width:1120px) {

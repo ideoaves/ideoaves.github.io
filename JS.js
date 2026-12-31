@@ -1,3 +1,16 @@
+/* 関連記事の調整値 */
+
+const cellPadX = 24;
+const cellPadY = 18;
+const cellStretch = 5;
+const cellJitter = 4;
+const cellCorner = 16;
+const threadOpacity = 0.4;
+const threadWidth = 1;
+const threadReach = 40;
+const threadTip = 10;
+const threadDot = 3;
+
 /* ロゴのためのp5です */
 
 const tsubure = document.querySelector('.ロゴ')?.classList.contains('大きな') ? 1.0 : 0.4;
@@ -165,43 +178,145 @@ function articleLink(title, file) {
 }
 
 if (relatedBox) {
+  const rowsOf = (items, width, row = [], used = 0) => {
+    const [item, ...rest] = items;
+    if (!item) return [row];
+    if (row.length && used + item.w > width) return [row, ...rowsOf(items, width)];
+    return rowsOf(rest, width, [...row, item], used + item.w);
+  };
+
+  const webAt = (c, arms) => {
+    const spokes = arms.map(to => {
+      const angle = Math.atan2(to.y - c.y, to.x - c.x);
+      const half = Math.hypot(to.x - c.x, to.y - c.y) / 2;
+      const point = r => [c.x + Math.cos(angle) * r, c.y + Math.sin(angle) * r];
+      return { angle, tip: point(Math.min(threadReach * threadTip, half)), base: point(Math.min(threadReach, half)) };
+    }).sort((u, v) => u.angle - v.angle);
+    return spokes.flatMap((s, i) => {
+      const n = spokes[(i + 1) % spokes.length];
+      const gap = ((n.angle - s.angle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      if (n === s || gap >= Math.PI) return [];
+      const deep = [c.x, c.y].map((v, k) => (v + (s.base[k] + n.base[k]) / 2) / 2);
+      const side = [0, 1].map(k => (s.base[k] - n.base[k]) / 4);
+      return [`<path d="M ${c.x},${c.y} L ${s.tip} C ${s.base} ${deep.map((v, k) => v + side[k])} ${deep} C ${deep.map((v, k) => v - side[k])} ${n.base} ${n.tip} Z"/>`];
+    });
+  };
+
+  const layoutCells = groups => {
+    const items = groups.flat();
+    const width = relatedBox.clientWidth;
+    items.forEach(item => {
+      item.label.style.maxWidth = `${width - cellPadX * 2}px`;
+      item.w = item.label.offsetWidth + cellPadX * 2;
+      item.h = item.label.offsetHeight + cellPadY * 2;
+    });
+    let height = 0;
+    groups.filter(group => group.length).flatMap(group => rowsOf(group, width)).forEach(row => {
+      const extra = (width - row.reduce((sum, item) => sum + item.w, 0)) / row.length;
+      const rowHeight = Math.max(...row.map(item => item.h));
+      const weights = row.map(item => ((item.w + extra) / 2 / cellStretch) ** 2);
+      const mean = weights.reduce((sum, v) => sum + v, 0) / row.length;
+      let left = 0;
+      row.forEach((item, i) => {
+        item.x = left + (item.w + extra) / 2;
+        item.y = height + rowHeight / 2 + (row.length > 1 ? (i % 2 ? cellJitter : -cellJitter) : 0);
+        item.weight = weights[i] - mean;
+        left += item.w + extra;
+      });
+      height += rowHeight;
+    });
+    relatedBox.style.height = `${height}px`;
+
+    const frame = [[0, 0], [width / cellStretch, 0], [width / cellStretch, height], [0, height]];
+    const toward = (from, to) => {
+      const d = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+      const t = Math.min(cellCorner, d / 2) / d;
+      return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+    };
+    const cells = items.map(a => {
+      const poly = items.reduce((poly, b) => {
+        if (b === a) return poly;
+        const ax = a.x / cellStretch;
+        const bx = b.x / cellStretch;
+        const nx = bx - ax;
+        const ny = b.y - a.y;
+        const c = (bx * bx + b.y * b.y - ax * ax - a.y * a.y - b.weight + a.weight) / 2;
+        return poly.flatMap((p, i) => {
+          const q = poly[(i + 1) % poly.length];
+          const pv = p[0] * nx + p[1] * ny - c;
+          const qv = q[0] * nx + q[1] * ny - c;
+          const cut = pv * qv < 0 ? [[p[0] + (q[0] - p[0]) * pv / (pv - qv), p[1] + (q[1] - p[1]) * pv / (pv - qv)]] : [];
+          return pv <= 0 ? [p, ...cut] : cut;
+        });
+      }, frame).map(([u, y]) => [u * cellStretch, y]);
+      const d = poly.map((v, i) =>
+        `${i ? 'L' : 'M'} ${toward(v, poly.at(i - 1))} Q ${v} ${toward(v, poly[(i + 1) % poly.length])}`,
+      ).join(' ') + ' Z';
+      a.link.style.clipPath = `path("${d}")`;
+      a.label.style.left = `${a.x}px`;
+      a.label.style.top = `${a.y}px`;
+      return `<path data-ノード="${a.id}" d="${d}"/>`;
+    });
+
+    const center = items.find(item => item.center);
+    const links = items.filter(item => item.linked);
+    const molds = [
+      ...links.map(to => `<line x1="${center.x}" y1="${center.y}" x2="${to.x}" y2="${to.y}"/>`),
+      ...webAt(center, links),
+      ...links.flatMap(to => [...webAt(to, [center]), `<circle cx="${to.x}" cy="${to.y}" r="${threadDot}"/>`]),
+    ].join('');
+    const svg = relatedBox.querySelector('.地図の線');
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    svg.innerHTML = `<defs><filter id="光" x="-50%" y="-50%" width="200%" height="200%"><feFlood flood-color="#fff" result="白"/><feComposite in="白" in2="SourceAlpha" operator="in" result="影"/><feGaussianBlur in="影" stdDeviation="30" result="ぼかし"/><feMerge><feMergeNode in="ぼかし"/><feMergeNode in="ぼかし"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g stroke-width="${threadWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="${threadOpacity}">${molds}</g>` + cells.join('');
+  };
+
   fetch('/blog/bloglist.json').then(res => res.json()).then(list => {
     const entries = Object.values(list).filter(b => !b.private);
     const node = relatedBox.dataset.記事;
-    const titleToFile = new Map(entries.map(b => [b.title, b.filename]));
-    const dateOf = new Map(entries.map(b => [b.title, b.date]));
-    const outLinks = new Map(entries.map(b => [b.title, b.links ?? []]));
-    const outUrls = new Map(entries.map(b => [b.title, b.urls ?? []]));
+    const byTitle = new Map(entries.map(b => [b.title, b]));
+    const byFile = new Map(entries.map(b => [b.filename, b.title]));
+    const linksOf = b => [...(b?.links ?? []), ...(b?.urls ?? []).map(url => byFile.get(url)).filter(Boolean)];
+    const outbound = new Set(linksOf(byTitle.get(node)));
+    const urls = new Set(byTitle.get(node)?.urls ?? []);
+    const inbound = new Set(entries.filter(b => linksOf(b).includes(node)).map(b => b.title));
+    const siblings = entries.filter(b => !inbound.has(b.title) && !outbound.has(b.title)
+      && (linksOf(b).some(to => outbound.has(to)) || (b.urls ?? []).some(url => urls.has(url)))).map(b => b.title);
 
-    const inbound = new Set(entries.filter(b => (b.links ?? []).includes(node)).map(b => b.title));
-    const outbound = new Set(outLinks.get(node) ?? []);
-    const nodeUrls = new Set(outUrls.get(node) ?? []);
-    const siblings = new Set();
-    for (const [title, targets] of outLinks) {
-      if (title === node || inbound.has(title) || outbound.has(title)) continue;
-      if (targets.some(to => outbound.has(to)) || outUrls.get(title).some(url => nodeUrls.has(url))) siblings.add(title);
-    }
-
-    const group = (titles, cls) => {
-      const sorted = [...titles].filter(t => t !== node).sort((a, b) => {
-        const fa = titleToFile.get(a);
-        const fb = titleToFile.get(b);
-        if (fa && fb) return dateOf.get(a) < dateOf.get(b) ? 1 : -1;
-        if (fa || fb) return fa ? -1 : 1;
-        return a < b ? -1 : 1;
+    const sorted = titles => [...titles].filter(t => t !== node)
+      .sort((a, b) => (byTitle.get(b)?.date ?? '').localeCompare(byTitle.get(a)?.date ?? ''));
+    const cell = (title, linked) => {
+      const file = byTitle.get(title)?.filename;
+      const center = title === node;
+      const link = center ? document.createElement('a') : articleLink(title, file);
+      link.className = center ? '関連のセル 今のセル' : file ? '関連のセル' : '関連のセル 空のセル';
+      link.innerHTML = '<span></span>';
+      const label = link.querySelector('span');
+      label.textContent = title;
+      relatedBox.append(link);
+      const id = relatedBox.children.length;
+      link.addEventListener('pointerenter', () => {
+        const path = relatedBox.querySelector(`.地図の線 > path[data-ノード="${id}"]`);
+        path.classList.add('光る');
+        path.parentNode.append(path);
       });
-      if (!sorted.length) return null;
-      const div = document.createElement('div');
-      div.className = cls;
-      for (const t of sorted) div.appendChild(articleLink(t, titleToFile.get(t)));
-      return div;
+      link.addEventListener('pointerleave', () => relatedBox.querySelector('.光る')?.classList.remove('光る'));
+      return { link, label, id, center, linked };
     };
 
-    for (const div of [group(inbound, 'inリンク'), group(outbound, 'outリンク'), group(siblings, 'sameリンク')]) {
-      if (div) relatedBox.appendChild(div);
-    }
-    if (relatedBox.children.length) relatedBox.hidden = false;
-    else relatedBox.remove();
+    if (![...inbound, ...outbound, ...siblings].some(t => t !== node)) return relatedBox.remove();
+    relatedBox.innerHTML = '<svg class="地図の線"></svg>';
+    relatedBox.hidden = false;
+    document.querySelector('.承認欲求')?.after(relatedBox);
+    const upper = sorted(outbound).map(t => cell(t, true));
+    const sides = sorted(siblings).map(t => cell(t, false));
+    const middle = [...sides.filter((_, i) => i % 2), cell(node, false), ...sides.filter((_, i) => !(i % 2))];
+    const lower = sorted(inbound).filter(t => !outbound.has(t)).map(t => cell(t, true));
+    document.fonts.ready.then(() => new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === Number(relatedBox.dataset.幅)) return;
+      relatedBox.dataset.幅 = entry.contentRect.width;
+      layoutCells([lower, middle, upper]);
+    }).observe(relatedBox));
   });
 }
 
