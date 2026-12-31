@@ -499,7 +499,8 @@
       if (!layout.length || !shown.length) return;
       if (!gridMode) shown.forEach(i => { [fonts[i].x, fonts[i].y] = layout[i]; });
       if (gridMode) {
-        const cols = Math.ceil(Math.sqrt(shown.length)), rows = Math.ceil(shown.length / cols);
+        const letters = Math.max(1, [...$('見本文字').value].reduce((sum, ch) => sum + (/[\u0020-\u024f\uff61-\uff9f]/.test(ch) ? 0.5 : 1), 0)), pitch = 2 / Math.ceil(Math.sqrt(shown.length));
+        const cols = Math.ceil(Math.sqrt(shown.length / letters)), rows = Math.ceil(shown.length / cols);
         const [minX, maxX] = bounds(shown.map(i => layout[i][0])), [minY, maxY] = bounds(shown.map(i => layout[i][1]));
         const points = shown.map(i => [(layout[i][0] - minX) / (maxX - minX || 1) * (cols - 1), (layout[i][1] - minY) / (maxY - minY || 1) * (rows - 1)]);
         const random = seededRandom();
@@ -508,7 +509,7 @@
           const j = random() * (i + 1) | 0;
           [owner[i], owner[j]] = [owner[j], owner[i]];
         }
-        const cost = (point, cell) => (points[point][0] - cell % cols) ** 2 + (points[point][1] - (cell / cols | 0)) ** 2;
+        const cost = (point, cell) => ((points[point][0] - cell % cols) * letters) ** 2 + (points[point][1] - (cell / cols | 0)) ** 2;
         const solveWindow = cells => {
           const members = cells.map(c => owner[c]).filter(o => o >= 0), m = cells.length;
           if (!members.length) return 0;
@@ -563,8 +564,8 @@
         owner.forEach((o, c) => {
           if (o < 0) return;
           const f = fonts[shown[o]];
-          f.x = (c % cols - (cols - 1) / 2) * 2 / cols;
-          f.y = ((c / cols | 0) - (rows - 1) / 2) * 2 / cols;
+          f.x = (c % cols - (cols - 1) / 2) * pitch * letters;
+          f.y = ((c / cols | 0) - (rows - 1) / 2) * pitch;
         });
       }
       draw();
