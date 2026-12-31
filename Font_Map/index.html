@@ -113,7 +113,6 @@
     const UMAP_MIN_DIST = 0.08;
     const UMAP_REPULSION = 0.3;
     const ANCHOR_STRENGTH = 0.25;
-    const MORPH_MS = 800;
     const COLOR_LIGHTNESS = 0.5;
     const ODD_STRENGTH = 4;
     const COLORS = { gothic: [0.19, 0.09], odd: [-0.15, 0.12], mincho: [-0.02, -0.24] };
@@ -136,7 +135,7 @@
     const view = { scale: 1, ox: 0, oy: 0 };
     const mapHalf = Math.min(canvas.clientWidth, canvas.clientHeight) * 0.45;
     view.ox = Math.max(0, Math.min($('操作盤').getBoundingClientRect().right + mapHalf, canvas.clientWidth - mapHalf) - canvas.clientWidth / 2);
-    let hover = -1, selected = -1, neighbors = [], umapRun = 0, layout = [], morphRun = 0, gridMode = true;
+    let hover = -1, selected = -1, neighbors = [], umapRun = 0, layout = [], gridMode = true;
     $('文字サイズ').value = localStorage.getItem('samplePx') || SAMPLE_PX;
     let thumbH = $('文字サイズ').value / 0.7;
 
@@ -498,7 +497,7 @@
       const MAX_SETTLE = 64;
       const shown = fonts.map((_, i) => i).filter(i => fonts[i].visible);
       if (!layout.length || !shown.length) return;
-      const moves = gridMode ? [] : shown.map(i => [fonts[i], fonts[i].x, fonts[i].y, ...layout[i]]);
+      if (!gridMode) shown.forEach(i => { [fonts[i].x, fonts[i].y] = layout[i]; });
       if (gridMode) {
         const cols = Math.ceil(Math.sqrt(shown.length)), rows = Math.ceil(shown.length / cols);
         const [minX, maxX] = bounds(shown.map(i => layout[i][0])), [minY, maxY] = bounds(shown.map(i => layout[i][1]));
@@ -564,18 +563,11 @@
         owner.forEach((o, c) => {
           if (o < 0) return;
           const f = fonts[shown[o]];
-          moves.push([f, f.x, f.y, (c % cols - (cols - 1) / 2) * 2 / cols, ((c / cols | 0) - (rows - 1) / 2) * 2 / cols]);
+          f.x = (c % cols - (cols - 1) / 2) * 2 / cols;
+          f.y = ((c / cols | 0) - (rows - 1) / 2) * 2 / cols;
         });
       }
-      const run = ++morphRun, begin = performance.now();
-      const morph = now => {
-        if (run !== morphRun) return;
-        const t = Math.min(1, Math.max(0, now - begin) / MORPH_MS), k = t * t * (3 - 2 * t);
-        moves.forEach(([f, x0, y0, x1, y1]) => { f.x = x0 + (x1 - x0) * k; f.y = y0 + (y1 - y0) * k; });
-        draw();
-        if (t < 1) requestAnimationFrame(morph);
-      };
-      morph(begin);
+      draw();
     }
 
     let faceSeq = 0;
@@ -587,7 +579,6 @@
       fonts.length = 0;
       vectors.length = 0;
       layout = [];
-      morphRun++;
       selected = -1;
       for (const it of items) {
         const old = previous.get(it.info.postScriptName);
@@ -731,11 +722,6 @@
           ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(nx, ny); ctx.stroke();
         });
       }
-      if (hover >= 0) {
-        const [hx, hy] = toScreen(fonts[hover]), hw = thumbWidth(fonts[hover]);
-        ctx.strokeStyle = '#FFF';
-        ctx.strokeRect(hx - hw / 2, hy - thumbH / 2, hw, thumbH);
-      }
       const near = new Set(neighbors.map(n => n.i));
       fonts.forEach((f, i) => {
         const [sx, sy] = toScreen(f), tw = thumbWidth(f);
@@ -807,7 +793,6 @@
       const h = e.target === canvas ? pick(e.offsetX, e.offsetY) : -1;
       if (h === hover) return;
       hover = h;
-      draw();
       showDetail();
     });
     addEventListener('pointerup', e => {
