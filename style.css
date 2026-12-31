@@ -801,7 +801,8 @@ iframe:has(+ .コメント文字),
 }
 
 .言及 {
-    margin-top: 50px;
+    max-width: 700px;
+    margin: 0 auto 200px;
     line-height: 1.6;
 
     & a[href] {
@@ -928,7 +929,7 @@ iframe:has(+ .コメント文字),
 }
 
 @media (width >= 1120px) {
-    body:has(.目次) .関連記事 {
+    body:has(.目次) :is(.関連記事, .言及) {
         margin-left: 50px;
     }
 }
@@ -944,7 +945,8 @@ iframe:has(+ .コメント文字),
     margin: 50px 0 200px 0;
 }
 
-.承認欲求:has(+ .関連記事) {
+.承認欲求:has(+ :is(.関連記事, .言及)),
+.関連記事:has(+ .言及) {
     margin-bottom: 50px;
 }
 

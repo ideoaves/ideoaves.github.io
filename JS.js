@@ -384,7 +384,9 @@ if (mentionBox) {
         ...(title ? [make('a', '', { href: m.url, rel: 'nofollow ugc' }, title)] : []),
         make('div', '言及の抜粋', {}, text)));
     });
-    mentionBox.replaceChildren(make('h2', '', {}, '言及'), make('div', '言及の反応たち', {}, ...reactions), ...responses);
+    mentionBox.replaceChildren(make('div', '言及の反応たち', {}, ...reactions), ...responses);
+    document.querySelector('.承認欲求').after(mentionBox);
+    if (relatedBox.closest('footer')) mentionBox.before(relatedBox);
     mentionBox.hidden = false;
   });
 }
