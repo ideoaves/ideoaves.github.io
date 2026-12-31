@@ -467,8 +467,7 @@ code {
 }
 
 /* blogの話 */
-.マス群,
-.ブログ群 {
+.マス群 {
     box-sizing: border-box;
     padding: 1px 0 0 1px;
 }
@@ -483,53 +482,70 @@ a[href].ブログ {
     border: 1px solid var(--白);
 }
 
+.マス,
+a[href].マス {
+    border-radius: 16px;
+}
+
 .マス h2:first-child {
     margin-top: 0;
 }
 
 .ブログ群 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-    width: 100%;
+    position: relative;
+
+    & a[href].ブログ {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        padding: 0;
+        border: none;
+        box-shadow: none;
+    }
+
+    & .カードの中身 {
+        position: absolute;
+        translate: -50% -50%;
+        line-height: 1.6;
+        text-align: center;
+    }
+
+    & .ブログのサムネイル {
+        aspect-ratio: 16 / 9;
+
+        & img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    & .ブログ h2 {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        margin: 8px 0 0;
+        font-size: 1.1em;
+    }
+
+    & .地図の線 {
+        overflow: visible;
+    }
 }
 
 a[href].ブログ {
-    height: 330px;
-    overflow: hidden;
-}
-
-.ブログのタイトル {
-    container-type: inline-size;
     overflow: hidden;
 }
 
 .ブログ h2 {
     font-size: 1.3em;
     line-height: 1.3;
-    white-space: nowrap;
-    width: max-content;
-    animation: 左右に流れる 5s linear infinite;
-}
-
-@keyframes 左右に流れる {
-    0%,
-    30% {
-        translate: 0;
-    }
-
-    70%,100% {
-        translate: min(0px, calc(110cqw - 110%));
-    }
-}
-
-.ブログ h2[data-title]::after {
-    content: attr(data-title);
-    padding-left: 3em;
-}
-
-.地図 .ブログ h2 {
-    white-space: normal;
-    animation: none;
 }
 
 .地図の外 {

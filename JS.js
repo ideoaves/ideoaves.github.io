@@ -11,6 +11,14 @@ const threadReach = 40;
 const threadTip = 10;
 const threadDot = 3;
 
+/* ブログ一覧の調整値 */
+
+const listColumnWidth = 250;
+const listCardWidth = 220;
+const listSideSpace = 48;
+const listRowSpace = 40;
+const listJitter = 10;
+
 /* ロゴのためのp5です */
 
 const tsubure = document.querySelector('.ロゴ')?.classList.contains('大きな') ? 1.0 : 0.4;
@@ -157,6 +165,54 @@ document.querySelectorAll('.承認欲求 div').forEach(div => {
 });
 
 
+/* セル充填の共通部分 */
+
+const glowDefs = '<defs><filter id="光" x="-50%" y="-50%" width="200%" height="200%"><feFlood flood-color="#fff" result="白"/><feComposite in="白" in2="SourceAlpha" operator="in" result="影"/><feGaussianBlur in="影" stdDeviation="30" result="ぼかし"/><feMerge><feMergeNode in="ぼかし"/><feMergeNode in="ぼかし"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+
+const cellPaths = (sites, width, height, stretch = 1) => {
+  const frame = [[0, 0], [width / stretch, 0], [width / stretch, height], [0, height]];
+  const toward = (from, to) => {
+    const d = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+    const t = Math.min(cellCorner, d / 2) / d;
+    return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+  };
+  return sites.map(a => {
+    const poly = sites.reduce((poly, b) => {
+      if (b === a) return poly;
+      const ax = a.x / stretch;
+      const bx = b.x / stretch;
+      const nx = bx - ax;
+      const ny = b.y - a.y;
+      const c = (bx * bx + b.y * b.y - ax * ax - a.y * a.y - (b.weight ?? 0) + (a.weight ?? 0)) / 2;
+      return poly.flatMap((p, i) => {
+        const q = poly[(i + 1) % poly.length];
+        const pv = p[0] * nx + p[1] * ny - c;
+        const qv = q[0] * nx + q[1] * ny - c;
+        const cut = pv * qv < 0 ? [[p[0] + (q[0] - p[0]) * pv / (pv - qv), p[1] + (q[1] - p[1]) * pv / (pv - qv)]] : [];
+        return pv <= 0 ? [p, ...cut] : cut;
+      });
+    }, frame).map(([u, y]) => [u * stretch, y]);
+    return poly.map((v, i) =>
+      `${i ? 'L' : 'M'} ${toward(v, poly.at(i - 1))} Q ${v} ${toward(v, poly[(i + 1) % poly.length])}`,
+    ).join(' ') + ' Z';
+  });
+};
+
+const lightOnHover = (box, link, id) => {
+  link.addEventListener('pointerenter', () => {
+    const path = box.querySelector(`.地図の線 > path[data-ノード="${id}"]`);
+    path.classList.add('光る');
+    path.parentNode.append(path);
+  });
+  link.addEventListener('pointerleave', () => box.querySelector('.光る')?.classList.remove('光る'));
+};
+
+const onWidthChange = (box, layout) => document.fonts.ready.then(() => new ResizeObserver(([entry]) => {
+  if (entry.contentRect.width === Number(box.dataset.幅)) return;
+  box.dataset.幅 = entry.contentRect.width;
+  layout();
+}).observe(box));
+
 /* 関連記事 */
 
 const relatedBox = document.querySelector('.関連記事');
@@ -227,35 +283,12 @@ if (relatedBox) {
     });
     relatedBox.style.height = `${height}px`;
 
-    const frame = [[0, 0], [width / cellStretch, 0], [width / cellStretch, height], [0, height]];
-    const toward = (from, to) => {
-      const d = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
-      const t = Math.min(cellCorner, d / 2) / d;
-      return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-    };
-    const cells = items.map(a => {
-      const poly = items.reduce((poly, b) => {
-        if (b === a) return poly;
-        const ax = a.x / cellStretch;
-        const bx = b.x / cellStretch;
-        const nx = bx - ax;
-        const ny = b.y - a.y;
-        const c = (bx * bx + b.y * b.y - ax * ax - a.y * a.y - b.weight + a.weight) / 2;
-        return poly.flatMap((p, i) => {
-          const q = poly[(i + 1) % poly.length];
-          const pv = p[0] * nx + p[1] * ny - c;
-          const qv = q[0] * nx + q[1] * ny - c;
-          const cut = pv * qv < 0 ? [[p[0] + (q[0] - p[0]) * pv / (pv - qv), p[1] + (q[1] - p[1]) * pv / (pv - qv)]] : [];
-          return pv <= 0 ? [p, ...cut] : cut;
-        });
-      }, frame).map(([u, y]) => [u * cellStretch, y]);
-      const d = poly.map((v, i) =>
-        `${i ? 'L' : 'M'} ${toward(v, poly.at(i - 1))} Q ${v} ${toward(v, poly[(i + 1) % poly.length])}`,
-      ).join(' ') + ' Z';
-      a.link.style.clipPath = `path("${d}")`;
-      a.label.style.left = `${a.x}px`;
-      a.label.style.top = `${a.y}px`;
-      return `<path data-ノード="${a.id}" d="${d}"/>`;
+    const cells = cellPaths(items, width, height, cellStretch).map((d, i) => {
+      const item = items[i];
+      item.link.style.clipPath = `path("${d}")`;
+      item.label.style.left = `${item.x}px`;
+      item.label.style.top = `${item.y}px`;
+      return `<path data-ノード="${item.id}" d="${d}"/>`;
     });
 
     const center = items.find(item => item.center);
@@ -268,7 +301,7 @@ if (relatedBox) {
     const svg = relatedBox.querySelector('.地図の線');
     svg.setAttribute('width', width);
     svg.setAttribute('height', height);
-    svg.innerHTML = `<defs><filter id="光" x="-50%" y="-50%" width="200%" height="200%"><feFlood flood-color="#fff" result="白"/><feComposite in="白" in2="SourceAlpha" operator="in" result="影"/><feGaussianBlur in="影" stdDeviation="30" result="ぼかし"/><feMerge><feMergeNode in="ぼかし"/><feMergeNode in="ぼかし"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g stroke-width="${threadWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="${threadOpacity}">${molds}</g>` + cells.join('');
+    svg.innerHTML = `${glowDefs}<g stroke-width="${threadWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="${threadOpacity}">${molds}</g>` + cells.join('');
   };
 
   fetch('/blog/bloglist.json').then(res => res.json()).then(list => {
@@ -295,12 +328,7 @@ if (relatedBox) {
       label.textContent = title;
       relatedBox.append(link);
       const id = relatedBox.children.length;
-      link.addEventListener('pointerenter', () => {
-        const path = relatedBox.querySelector(`.地図の線 > path[data-ノード="${id}"]`);
-        path.classList.add('光る');
-        path.parentNode.append(path);
-      });
-      link.addEventListener('pointerleave', () => relatedBox.querySelector('.光る')?.classList.remove('光る'));
+      lightOnHover(relatedBox, link, id);
       return { link, label, id, center, linked };
     };
 
@@ -312,11 +340,56 @@ if (relatedBox) {
     const sides = sorted(siblings).map(t => cell(t, false));
     const middle = [...sides.filter((_, i) => i % 2), cell(node, false), ...sides.filter((_, i) => !(i % 2))];
     const lower = sorted(inbound).filter(t => !outbound.has(t)).map(t => cell(t, true));
-    document.fonts.ready.then(() => new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width === Number(relatedBox.dataset.幅)) return;
-      relatedBox.dataset.幅 = entry.contentRect.width;
-      layoutCells([lower, middle, upper]);
-    }).observe(relatedBox));
+    onWidthChange(relatedBox, () => layoutCells([lower, middle, upper]));
+  });
+}
+
+/* ブログ一覧 */
+
+const blogArea = document.querySelector('.ブログ群');
+if (blogArea) {
+  const cards = [...blogArea.querySelectorAll('.ブログ')].map((link, id) => {
+    const body = document.createElement('div');
+    body.className = 'カードの中身';
+    body.append(...link.children);
+    link.append(body);
+    lightOnHover(blogArea, link, id);
+    return { link, body };
+  });
+  blogArea.insertAdjacentHTML('afterbegin', '<svg class="地図の線"></svg>');
+
+  const rowsOf = (items, columns, odd = false) => {
+    if (!items.length) return [];
+    const count = odd && columns > 1 ? columns - 1 : columns;
+    return [items.slice(0, count), ...rowsOf(items.slice(count), columns, !odd)];
+  };
+
+  onWidthChange(blogArea, () => {
+    const width = blogArea.clientWidth;
+    const columns = Math.max(1, Math.floor(width / listColumnWidth));
+    const cardWidth = Math.min(listCardWidth, width / columns - listSideSpace);
+    cards.forEach(card => card.body.style.width = `${cardWidth}px`);
+    const rowHeight = Math.max(...cards.map(card => card.body.offsetHeight)) + listRowSpace;
+    const rows = rowsOf(cards, columns);
+    const height = rows.length * rowHeight;
+    rows.forEach((row, r) => row.forEach((card, i) => {
+      const angle = (r * columns + i) * 2.39996;
+      card.x = (i + 0.5) * width / row.length + Math.cos(angle) * listJitter;
+      card.y = (r + 0.5) * rowHeight + Math.sin(angle) * listJitter;
+    }));
+    blogArea.style.height = `${height}px`;
+
+    const paths = cellPaths(cards, width, height).map((d, id) => {
+      const card = cards[id];
+      card.link.style.clipPath = `path("${d}")`;
+      card.body.style.left = `${card.x}px`;
+      card.body.style.top = `${card.y}px`;
+      return `<path data-ノード="${id}" d="${d}"/>`;
+    });
+    const svg = blogArea.querySelector('.地図の線');
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    svg.innerHTML = glowDefs + paths.join('');
   });
 }
 
