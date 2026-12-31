@@ -808,6 +808,8 @@ iframe:has(+ .コメント文字),
         border-color: transparent;
         padding: 0;
         border-radius: 0;
+        color: var(--黒);
+        text-decoration: none;
         overflow-wrap: anywhere;
     }
 
@@ -820,7 +822,6 @@ iframe:has(+ .コメント文字),
         overflow: hidden;
         border-radius: 50%;
         background-color: var(--白);
-        text-decoration: none;
 
         & img {
             height: 100%;
@@ -857,6 +858,7 @@ iframe:has(+ .コメント文字),
 }
 
 .言及の情報 {
+    justify-content: space-between;
     gap: 0 10px;
 }
 
@@ -864,6 +866,9 @@ iframe:has(+ .コメント文字),
     display: flex;
     gap: 10px;
     margin-top: 20px;
+    padding: 10px;
+    border-radius: var(--ra);
+    outline: 1px solid var(--白);
 }
 
 .言及の中身 {
