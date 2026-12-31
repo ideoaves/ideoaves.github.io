@@ -19,6 +19,8 @@ const listSideSpace = 48;
 const listRowSpace = 40;
 const listJitter = 10;
 
+const mentionFaces = 12;
+
 /* ロゴのためのp5です */
 
 const tsubure = document.querySelector('.ロゴ')?.classList.contains('大きな') ? 1.0 : 0.4;
@@ -341,6 +343,49 @@ if (relatedBox) {
     const middle = [...sides.filter((_, i) => i % 2), cell(node, false), ...sides.filter((_, i) => !(i % 2))];
     const lower = sorted(inbound).filter(t => !outbound.has(t)).map(t => cell(t, true));
     onWidthChange(relatedBox, () => layoutCells([lower, middle, upper]));
+  });
+}
+
+const mentionBox = document.querySelector('.言及');
+if (mentionBox) {
+  const make = (tag, className, props, ...children) => {
+    const el = Object.assign(document.createElement(tag), { className }, props);
+    el.append(...children);
+    return el;
+  };
+  const isWeb = url => /^https?:/.test(url);
+  const nameOf = m => m.author?.name || new URL(m.url).hostname;
+  const authorLink = (m, className, child) => make('a', className, {
+    href: isWeb(m.author?.url) ? m.author.url : m.url,
+    title: nameOf(m),
+    rel: 'nofollow ugc',
+  }, child);
+  const face = m => authorLink(m, '言及のアイコン', m.author?.photo
+    ? make('img', '', { alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', src: m.author.photo })
+    : [...nameOf(m)][0]);
+
+  const page = `https://ideoaves.github.io${location.pathname}`;
+  const query = new URLSearchParams([['target[]', page], ['target[]', page.replace(/\.html$/, '')], ['per-page', 100], ['sort-by', 'published'], ['sort-dir', 'up']]);
+  fetch(`https://webmention.io/api/mentions.jf2?${query}`).then(res => res.json()).then(({ children }) => {
+    const mentions = children.filter(m => isWeb(m.url));
+    if (!mentions.length) return;
+    const kinds = { 'like-of': 'いいね', 'repost-of': 'リポスト', 'bookmark-of': 'ブックマーク' };
+    const reactions = Object.entries(kinds).flatMap(([kind, label]) => {
+      const items = mentions.filter(m => m['wm-property'] === kind);
+      return items.length ? [make('div', '言及の反応', {}, ...items.slice(0, mentionFaces).map(face), make('span', '小さい文字', {}, `${label} ${items.length}`))] : [];
+    });
+    const responses = mentions.filter(m => !kinds[m['wm-property']]).map(m => {
+      const text = m.content?.text ?? '';
+      const title = m.name && m.name !== text ? m.name : text ? '' : m.url;
+      return make('div', '言及の記事', {}, face(m), make('div', '言及の中身', {},
+        make('div', '言及の情報', {},
+          authorLink(m, '', nameOf(m)),
+          make('a', '小さい文字', { href: m.url, rel: 'nofollow ugc' }, (m.published ?? m['wm-received']).slice(0, 10))),
+        ...(title ? [make('a', '', { href: m.url, rel: 'nofollow ugc' }, title)] : []),
+        make('div', '言及の抜粋', {}, text)));
+    });
+    mentionBox.replaceChildren(make('h2', '', {}, '言及'), make('div', '言及の反応たち', {}, ...reactions), ...responses);
+    mentionBox.hidden = false;
   });
 }
 

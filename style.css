@@ -800,6 +800,86 @@ iframe:has(+ .コメント文字),
     margin: 0 auto;
 }
 
+.言及 {
+    margin-top: 50px;
+    line-height: 1.6;
+
+    & a[href] {
+        border-color: transparent;
+        padding: 0;
+        border-radius: 0;
+        overflow-wrap: anywhere;
+    }
+
+    & a[href].言及のアイコン {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        overflow: hidden;
+        border-radius: 50%;
+        background-color: var(--白);
+        text-decoration: none;
+
+        & img {
+            height: 100%;
+            object-fit: cover;
+        }
+    }
+}
+
+.言及の反応たち,
+.言及の反応,
+.言及の情報 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.言及の反応たち {
+    gap: 10px 20px;
+}
+
+.言及の反応 {
+    & a[href].言及のアイコン {
+        width: 28px;
+        height: 28px;
+    }
+
+    & a + a {
+        margin-left: -8px;
+    }
+
+    & span {
+        margin-left: 10px;
+    }
+}
+
+.言及の情報 {
+    gap: 0 10px;
+}
+
+.言及の記事 {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.言及の中身 {
+    flex: 1;
+    min-width: 0;
+}
+
+.言及の抜粋 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
 /* ここだけ関連記事の話 */
 .関連記事 {
     position: relative;
